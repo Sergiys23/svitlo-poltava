@@ -2,6 +2,8 @@
 name: Build Svitlo Poltava 3.4
 
 on:
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
   push:
     branches: [ "main" ]

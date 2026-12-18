@@ -1,5 +1,5 @@
 
-name: Build Svitlo Poltava 4.3
+name: Build Svitlo Poltava 5.1
 
 on:
   pull_request:

@@ -608,7 +608,7 @@ jobs:
                       views.setOnClickPendingIntent(R.id.widget_queue, cyclePending);
                       views.setTextViewText(R.id.widget_status, "ПІДКЛЮЧАЄМОСЯ ДО ГРАФІКА");
                       views.setTextViewText(R.id.widget_next, "Перевіряємо актуальні дані…");
-                      views.setTextViewText(R.id.widget_outage, "Підчерга 1.1 · Полтава");
+                      views.setTextViewText(R.id.widget_outage, "Підчерга " + queue + " · Полтава");
                       views.setTextViewText(R.id.widget_updated, "Оновлення автоматичне");
                       views.setViewVisibility(R.id.widget_timer, android.view.View.GONE);
                       Intent launch = new Intent(context, MainActivity.class);
@@ -654,6 +654,8 @@ jobs:
           import android.content.ComponentName;
           import android.content.Context;
           import android.content.SharedPreferences;
+          import android.content.Intent;
+          import android.app.PendingIntent;
           import android.os.SystemClock;
           import android.widget.RemoteViews;
           import androidx.annotation.NonNull;
@@ -789,7 +791,7 @@ jobs:
                       views.setOnClickPendingIntent(R.id.widget_queue, cyclePending);
                       views.setTextViewText(R.id.widget_status, title);
                       views.setTextViewText(R.id.widget_next, detail);
-                      views.setTextViewText(R.id.widget_outage, "Черга 1.1 · Полтава");
+                      views.setTextViewText(R.id.widget_outage, "Черга " + queue + " · Полтава");
                       views.setTextViewText(R.id.widget_updated, footer);
                       views.setViewVisibility(R.id.widget_timer, android.view.View.GONE);
                       android.content.Intent launch = new android.content.Intent(context, MainActivity.class);

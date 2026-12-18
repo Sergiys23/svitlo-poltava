@@ -459,6 +459,11 @@ jobs:
           import androidx.annotation.NonNull;
           import androidx.work.Worker;
           import androidx.work.WorkerParameters;
+          import androidx.work.OneTimeWorkRequest;
+          import androidx.work.ExistingWorkPolicy;
+          import androidx.work.Constraints;
+          import androidx.work.NetworkType;
+          import androidx.work.WorkManager;
           import org.json.JSONArray;
           import org.json.JSONObject;
           import java.net.HttpURLConnection;
@@ -468,6 +473,7 @@ jobs:
           import java.time.LocalDate;
           import java.time.ZoneId;
           import java.time.ZonedDateTime;
+          import java.util.concurrent.TimeUnit;
 
           public class ScheduleWorker extends Worker {
               private static final String FEED =
@@ -547,6 +553,17 @@ jobs:
                       String updated = "Дані: " + now.toLocalTime().withSecond(0).withNano(0).toString();
 
                       Context context = getApplicationContext();
+                      if (next >= 0 && remainingSeconds > 0) {
+                          Constraints constraints = new Constraints.Builder()
+                              .setRequiredNetworkType(NetworkType.CONNECTED).build();
+                          OneTimeWorkRequest transitionUpdate = new OneTimeWorkRequest.Builder(ScheduleWorker.class)
+                              .setInitialDelay(remainingSeconds, TimeUnit.SECONDS)
+                              .setConstraints(constraints).build();
+                          WorkManager.getInstance(context).enqueueUniqueWork(
+                              "svitlo_next_transition", ExistingWorkPolicy.REPLACE, transitionUpdate);
+                      } else {
+                          WorkManager.getInstance(context).cancelUniqueWork("svitlo_next_transition");
+                      }
                       AppWidgetManager manager = AppWidgetManager.getInstance(context);
                       int[] ids = manager.getAppWidgetIds(new ComponentName(context, LightWidget.class));
                       for (int id : ids) {

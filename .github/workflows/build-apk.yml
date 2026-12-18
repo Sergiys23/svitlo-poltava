@@ -310,13 +310,15 @@ package ua.svitlopoltava.widget;
             const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
             if(!data || !data.confirmed || data.queue!=='1.1' || data.date!==today) throw new Error('Немає підтвердженого графіка на сьогодні');
             const fetched=data.fetchedAt?new Date(data.fetchedAt).getTime():0;
-            if(!fetched || Date.now()-fetched>60*60*1000) throw new Error('Дані старші за 60 хвилин');
+            if(!fetched) throw new Error('Невідомий час оновлення');
             const clean=(items)=>Array.isArray(items)?items.filter(p=>Number.isInteger(p.start)&&Number.isInteger(p.end)&&p.start>=0&&p.start<1440&&p.end>=0&&p.end<=1440&&p.start!==p.end).sort((a,b)=>a.start-b.start):[];
             if(!Array.isArray(data.outages)) throw new Error('Некоректний список інтервалів');
             return {today:clean(data.outages),tomorrow:clean(data.tomorrowOutages)};
           }
           function showSchedule(data, stale){
             const parsed=validateFeed(data);
+            const fetched=data.fetchedAt?new Date(data.fetchedAt).getTime():0;
+            if(!stale && Date.now()-fetched>60*60*1000) throw new Error('Дані старші за 60 хвилин');
             schedules[0]=parsed.today;
             schedules[1]=parsed.tomorrow;
             const stamp=data.fetchedAt?new Date(data.fetchedAt).toLocaleString('uk-UA'):'час невідомий';
@@ -699,6 +701,10 @@ package ua.svitlopoltava.widget;
                       views.setTextViewText(R.id.widget_outage, "Черга 1.1 · Полтава");
                       views.setTextViewText(R.id.widget_updated, footer);
                       views.setViewVisibility(R.id.widget_timer, android.view.View.GONE);
+                      android.content.Intent launch = new android.content.Intent(context, MainActivity.class);
+                      android.app.PendingIntent click = android.app.PendingIntent.getActivity(context, 0, launch,
+                          android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+                      views.setOnClickPendingIntent(R.id.widget_root, click);
                       manager.updateAppWidget(id, views);
                   }
               }
@@ -787,6 +793,10 @@ package ua.svitlopoltava.widget;
                       views.setTextViewText(R.id.widget_next, nextText);
                       views.setTextViewText(R.id.widget_outage, outageText);
                       views.setTextViewText(R.id.widget_updated, updated);
+                      android.content.Intent launch = new android.content.Intent(context, MainActivity.class);
+                      android.app.PendingIntent click = android.app.PendingIntent.getActivity(context, 0, launch,
+                          android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+                      views.setOnClickPendingIntent(R.id.widget_root, click);
                       if (transitionMinute >= 0 && remainingSeconds > 0) {
                           long base = SystemClock.elapsedRealtime() + remainingSeconds * 1000L;
                           views.setChronometer(R.id.widget_timer, base, "⏳ %s", true);

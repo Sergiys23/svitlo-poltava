@@ -339,9 +339,10 @@ jobs:
           try{selectedQueue=AndroidBridge.getQueue()||localStorage.getItem('svitlo_selected_queue')||'1.1';}catch(e){selectedQueue=localStorage.getItem('svitlo_selected_queue')||'1.1';}
           if(!/^[1-6]\\.[12]$/.test(selectedQueue))selectedQueue='1.1';
           document.getElementById('queueSelect').value=selectedQueue;
+          document.querySelector('.header p').textContent='Полтавська область · Черга '+selectedQueue;
           function changeQueue(queue){
             if(!/^[1-6]\\.[12]$/.test(queue))return;
-            selectedQueue=queue;localStorage.setItem('svitlo_selected_queue',queue);
+            selectedQueue=queue;document.querySelector('.header p').textContent='Полтавська область · Черга '+queue;localStorage.setItem('svitlo_selected_queue',queue);
             try{AndroidBridge.setQueue(queue);}catch(e){}
             schedules=[[],[]];loadSchedule();
           }

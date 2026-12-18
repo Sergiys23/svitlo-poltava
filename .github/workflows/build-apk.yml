@@ -1,5 +1,5 @@
 
-name: Build Svitlo Poltava 5.1
+name: Build Svitlo Poltava 5.2
 
 on:
   pull_request:
@@ -81,8 +81,8 @@ jobs:
                   applicationId 'ua.svitlopoltava.widget'
                   minSdk 26
                   targetSdk 28
-                  versionCode 12
-                  versionName '5.1'
+                  versionCode 13
+                  versionName '5.2'
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -275,7 +275,7 @@ jobs:
                   }
 
                   @JavascriptInterface
-                  fun getVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "5.1"
+                  fun getVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "5.2"
 
                   @JavascriptInterface
                   fun getQueue(): String =
@@ -1048,7 +1048,7 @@ jobs:
                   if (transitionMinute < 0) {
                       nextText = "Сьогодні більше немає перемикань за графіком";
                   } else {
-                      nextText = (off ? "ВКЛЮЧЕННЯ · " : "ВІДКЛЮЧЕННЯ · ") + time(transitionMinute);
+                      nextText = (off ? "ВКЛЮЧЕННЯ\n" : "ВІДКЛЮЧЕННЯ\n") + time(transitionMinute);
                       remainingSeconds = (long)(transitionMinute - minute) * 60L - second;
                       if (remainingSeconds <= 0) remainingSeconds += 86400L;
                   }
@@ -1105,7 +1105,7 @@ jobs:
               android:id="@+id/widget_root"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:minHeight="120dp"
+              android:minHeight="112dp"
               android:orientation="vertical"
               android:gravity="center"
               android:padding="8dp"
@@ -1116,7 +1116,7 @@ jobs:
                   android:layout_height="wrap_content"
                   android:text="ЧЕРГА 1.1"
                   android:textColor="#FFB267"
-                  android:textSize="17sp"
+                  android:textSize="14sp"
                   android:gravity="center"
                   android:textStyle="bold"
                   android:maxLines="1"
@@ -1127,7 +1127,7 @@ jobs:
                   android:layout_height="wrap_content"
                   android:text="СТАН СВІТЛА"
                   android:textColor="#F7F4EF"
-                  android:textSize="18sp"
+                  android:textSize="16sp"
                   android:gravity="center"
                   android:textStyle="bold"
                   android:paddingTop="2dp"
@@ -1139,7 +1139,7 @@ jobs:
                   android:layout_height="wrap_content"
                   android:text="Очікуємо графік"
                   android:textColor="#29DCC8"
-                  android:textSize="15sp"
+                  android:textSize="13sp"
                   android:gravity="center"
                   android:paddingTop="2dp"
                   android:maxLines="1"
@@ -1152,7 +1152,7 @@ jobs:
                   android:format="%s"
                   android:gravity="center"
                   android:textColor="#FFB267"
-                  android:textSize="28sp"
+                  android:textSize="24sp"
                   android:textStyle="bold"
                   android:paddingTop="2dp"/>
               <TextView
@@ -1170,11 +1170,11 @@ jobs:
 
           cat > app/src/main/res/xml/light_widget_info.xml <<'EOF'
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-              android:minWidth="160dp"
-              android:minHeight="70dp"
-              android:minResizeWidth="140dp"
-              android:minResizeHeight="110dp"
-              android:targetCellWidth="2"
+              android:minWidth="70dp"
+              android:minHeight="110dp"
+              android:minResizeWidth="70dp"
+              android:minResizeHeight="100dp"
+              android:targetCellWidth="1"
               android:targetCellHeight="2"
               android:updatePeriodMillis="0"
               android:initialLayout="@layout/widget_light"
@@ -1249,7 +1249,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: svitlo-poltava-5-1
+          name: svitlo-poltava-5-2
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
@@ -1257,6 +1257,6 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.1
-          name: Svitlo Poltava 5.1
+          tag_name: v5.2
+          name: Svitlo Poltava 5.2
           files: app/build/outputs/apk/debug/app-debug.apk

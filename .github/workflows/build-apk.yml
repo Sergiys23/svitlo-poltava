@@ -921,6 +921,9 @@ jobs:
                       if (cached != null) {
                           try {
                               JSONObject previous = new JSONObject(cached);
+                              long cachedAt = java.time.OffsetDateTime.parse(previous.optString("fetchedAt")).toInstant().toEpochMilli();
+                              long cachedAge = System.currentTimeMillis() - cachedAt;
+                              if (cachedAge < -5 * 60 * 1000L || cachedAge > 3 * 60 * 60 * 1000L) throw new IllegalStateException("Кеш графіка старший за 3 години");
                               String today = ZonedDateTime.now(ZONE).toLocalDate().toString();
                               String selectedQueue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE)
                                   .getString("selected_queue", "1.1");

@@ -1,1 +1,140 @@
+name: Build Світло Полтава APK
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Create Android project
+        shell: bash
+        run: |
+          mkdir -p app/src/main/java/ua/svitlopoltava/widget app/src/main/res/layout app/src/main/res/xml
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "SvitloPoltava"
+          include(":app")
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' apply false }
+          EOF
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'ua.svitlopoltava.widget'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'ua.svitlopoltava.widget'
+                  minSdk 23
+                  targetSdk 28
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:allowBackup="true" android:label="Світло Полтава" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <receiver android:name=".LightWidget" android:label="Світло Полтава" android:exported="true">
+                      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/light_widget_info"/>
+                  </receiver>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/ua/svitlopoltava/widget/MainActivity.java <<'EOF'
+          package ua.svitlopoltava.widget;
+          import android.app.Activity;
+          import android.appwidget.AppWidgetManager;
+          import android.content.ComponentName;
+          import android.content.SharedPreferences;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.widget.*;
+          public class MainActivity extends Activity {
+              EditText offTime, onTime, note;
+              SharedPreferences prefs;
+              @Override public void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  prefs=getSharedPreferences("schedule",MODE_PRIVATE);
+                  LinearLayout l=new LinearLayout(this); l.setOrientation(1); l.setPadding(28,36,28,24); l.setBackgroundColor(0xFF101C2A);
+                  TextView t=new TextView(this); t.setText("СВІТЛО ПОЛТАВА"); t.setTextColor(-1); t.setTextSize(24); t.setGravity(Gravity.CENTER); l.addView(t);
+                  TextView s=new TextView(this); s.setText("Черга 1.1 · Ручне введення графіка"); s.setTextColor(0xFFB7C9D8); s.setTextSize(16); s.setPadding(0,12,0,24); l.addView(s);
+                  offTime=field(l,"Наступне вимкнення (наприклад 18:00)",prefs.getString("off",""));
+                  onTime=field(l,"Наступне увімкнення (наприклад 22:00)",prefs.getString("on",""));
+                  note=field(l,"Примітка",prefs.getString("note","Графік введено вручну"));
+                  TextView w=new TextView(this); w.setText("У цій версії часи вводяться вручну. Автоматичний офіційний графік ще не підключено."); w.setTextColor(0xFFFFD180); w.setPadding(0,16,0,20); l.addView(w);
+                  Button save=new Button(this); save.setText("ЗБЕРЕГТИ ТА ОНОВИТИ ВІДЖЕТ"); l.addView(save);
+                  save.setOnClickListener(v->{prefs.edit().putString("off",offTime.getText().toString().trim()).putString("on",onTime.getText().toString().trim()).putString("note",note.getText().toString().trim()).apply(); AppWidgetManager m=AppWidgetManager.getInstance(this); m.updateAppWidget(new ComponentName(this,LightWidget.class),LightWidget.buildViews(this)); Toast.makeText(this,"Збережено",Toast.LENGTH_LONG).show();});
+                  TextView i=new TextView(this); i.setText("Додати віджет: затисни порожнє місце на головному екрані → Віджети → Світло Полтава."); i.setTextColor(0xFFB7C9D8); i.setPadding(0,24,0,0); l.addView(i);
+                  setContentView(l);
+              }
+              EditText field(LinearLayout l,String h,String v){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(h);e.setText(v);e.setTextColor(-1);e.setHintTextColor(0xFF8FA4B7);l.addView(e);return e;}
+          }
+          EOF
+          cat > app/src/main/java/ua/svitlopoltava/widget/LightWidget.java <<'EOF'
+          package ua.svitlopoltava.widget;
+          import android.appwidget.AppWidgetProvider;
+          import android.appwidget.AppWidgetManager;
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.widget.RemoteViews;
+          public class LightWidget extends AppWidgetProvider {
+              static RemoteViews buildViews(Context c) {
+                  SharedPreferences p=c.getSharedPreferences("schedule",Context.MODE_PRIVATE);
+                  RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget_light);
+                  v.setTextViewText(R.id.widget_off,p.getString("off","").isEmpty()?"Вимкнення: —":"Вимкнення: "+p.getString("off",""));
+                  v.setTextViewText(R.id.widget_on,p.getString("on","").isEmpty()?"Увімкнення: —":"Увімкнення: "+p.getString("on",""));
+                  v.setTextViewText(R.id.widget_note,p.getString("note","Графік не задано"));
+                  return v;
+              }
+              @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){RemoteViews v=buildViews(c);for(int id:ids)m.updateAppWidget(id,v);}
+          }
+          EOF
+          cat > app/src/main/res/layout/widget_light.xml <<'EOF'
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="#101C2A">
+              <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="СВІТЛО ПОЛТАВА" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="18sp"/>
+              <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ЧЕРГА 1.1" android:textColor="#72C7FF" android:textSize="13sp" android:paddingTop="4dp"/>
+              <TextView android:id="@+id/widget_off" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Вимкнення: —" android:textColor="#FFFFFF" android:textSize="17sp" android:paddingTop="14dp"/>
+              <TextView android:id="@+id/widget_on" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Увімкнення: —" android:textColor="#FFFFFF" android:textSize="17sp" android:paddingTop="8dp"/>
+              <TextView android:id="@+id/widget_note" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Графік не задано" android:textColor="#B7C9D8" android:textSize="11sp" android:paddingTop="10dp"/>
+          </LinearLayout>
+          EOF
+          cat > app/src/main/res/xml/light_widget_info.xml <<'EOF'
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp" android:minHeight="120dp" android:updatePeriodMillis="0"
+              android:initialLayout="@layout/widget_light" android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen"/>
+          EOF
+      - name: Build APK
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: svitlo-poltava-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

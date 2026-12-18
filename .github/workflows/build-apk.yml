@@ -275,6 +275,9 @@ jobs:
                   }
 
                   @JavascriptInterface
+                  fun getVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "5.1"
+
+                  @JavascriptInterface
                   fun getQueue(): String =
                       getSharedPreferences(PREFS, MODE_PRIVATE).getString(QUEUE_KEY, "1.1") ?: "1.1"
 
@@ -489,12 +492,13 @@ jobs:
             Дані надходять автоматично з публічного графіка. Оголошення Полтаваобленерго перевіряється окремо. За відсутності свіжих даних графік не вважається підтвердженим.
           </div>
 
-          <p class="muted">СВІТЛО ПОЛТАВА · Версія 5.1</p>
+          <p class="muted" id="appVersion">СВІТЛО ПОЛТАВА · Версія 5.1</p>
 
           <script>
           let selectedDay=0, selectedMode=0, selectedQueue='1.1';
           let schedules=[[],[]], queueFeeds={};
           const FEED='https://raw.githubusercontent.com/Sergiys23/svitlo-poltava/main/app/src/main/assets/schedule.json';
+          try{document.getElementById('appVersion').textContent='СВІТЛО ПОЛТАВА · Версія '+AndroidBridge.getVersion();}catch(e){}
           try{selectedQueue=AndroidBridge.getQueue()||localStorage.getItem('svitlo_selected_queue')||'1.1';}catch(e){selectedQueue=localStorage.getItem('svitlo_selected_queue')||'1.1';}
           if(!/^[1-6]\.[12]$/.test(selectedQueue))selectedQueue='1.1';
           document.getElementById('queueSelect').value=selectedQueue;

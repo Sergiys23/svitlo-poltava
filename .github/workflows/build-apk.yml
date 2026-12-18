@@ -776,78 +776,85 @@ package ua.svitlopoltava.widget;
           EOF
 
           cat > app/src/main/res/layout/widget_light.xml <<'EOF'
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/widget_root"
               android:layout_width="match_parent"
               android:layout_height="wrap_content"
-              android:minHeight="150dp"
+              android:minHeight="184dp"
               android:orientation="vertical"
-              android:padding="15dp"
-              android:elevation="4dp"
+              android:padding="14dp"
               android:background="#111725">
               <ImageView
-                  android:layout_width="44dp"
-                  android:layout_height="44dp"
+                  android:layout_width="38dp"
+                  android:layout_height="38dp"
                   android:src="@drawable/ic_launcher"
                   android:contentDescription="Маскот Світло Полтава"
                   android:layout_gravity="center_horizontal"
-                  android:layout_marginBottom="6dp"/>
+                  android:layout_marginBottom="5dp"/>
               <TextView
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="⚡ СВІТЛО ПОЛТАВА · 1.1"
+                  android:text="SVITLO POLTAVA  /  QUEUE 1.1"
                   android:textColor="#F7F4EF"
-                  android:textSize="16sp"
+                  android:textSize="13sp"
+                  android:letterSpacing="0.06"
+                  android:gravity="center"
                   android:textStyle="bold"/>
               <TextView
                   android:id="@+id/widget_status"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="Завантаження графіка…"
+                  android:text="ПІДКЛЮЧАЄМОСЯ ДО ГРАФІКА"
                   android:textColor="#F7F4EF"
-                  android:textSize="17sp"
+                  android:textSize="14sp"
+                  android:gravity="center"
                   android:textStyle="bold"
-                  android:paddingTop="9dp"/>
+                  android:paddingTop="8dp"/>
               <TextView
                   android:id="@+id/widget_next"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="Очікуємо дані"
+                  android:text="Перевіряємо актуальні дані…"
                   android:textColor="#29DCC8"
-                  android:textSize="14sp"
-                  android:paddingTop="5dp"/>
+                  android:textSize="13sp"
+                  android:gravity="center"
+                  android:paddingTop="4dp"/>
               <Chronometer
                   android:id="@+id/widget_timer"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:countDown="true"
                   android:format="⏳ %s"
-                  android:textColor="#F7F4EF"
+                  android:gravity="center"
+                  android:textColor="#FFB267"
                   android:textSize="23sp"
                   android:textStyle="bold"
-                  android:paddingTop="8dp"/>
+                  android:paddingTop="6dp"/>
               <TextView
                   android:id="@+id/widget_outage"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:text="Наступне відключення: —"
                   android:textColor="#FF9E58"
-                  android:textSize="13sp"
-                  android:paddingTop="5dp"/>
+                  android:textSize="12sp"
+                  android:gravity="center"
+                  android:paddingTop="4dp"/>
               <TextView
                   android:id="@+id/widget_updated"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="Дані ще не оновлено"
+                  android:text="Автоматичне оновлення"
                   android:textColor="#9CAAC1"
                   android:textSize="10sp"
-                  android:paddingTop="7dp"/>
+                  android:gravity="center"
+                  android:paddingTop="6dp"/>
           </LinearLayout>
           EOF
 
           cat > app/src/main/res/xml/light_widget_info.xml <<'EOF'
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
               android:minWidth="250dp"
-              android:minHeight="150dp"
+              android:minHeight="184dp"
               android:updatePeriodMillis="0"
               android:initialLayout="@layout/widget_light"
               android:resizeMode="horizontal|vertical"
@@ -856,47 +863,63 @@ package ua.svitlopoltava.widget;
 
 
           cat > app/src/main/res/drawable/ic_launcher.xml <<'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#151321" android:pathData="M12,0h84a12,12 0,0 1,12 12v84a12,12 0,0 1,-12 12h-84a12,12 0,0 1,-12 -12v-84a12,12 0,0 1,12 -12z"/>
-              <path android:fillColor="#FFAA38" android:pathData="M73,5L35,55h22L43,103 87,45H65z"/>
-              <path android:fillColor="#F4EEE8" android:pathData="M22,44L27,15 48,32Q55,29 62,32L82,15 87,45Q94,57 85,73Q76,91 54,91Q32,91 23,73Q15,58 22,44z"/>
-              <path android:fillColor="#171725" android:pathData="M34,53a5,7 0,1 0,10 0a5,7 0,1 0,-10 0M64,53a5,7 0,1 0,10 0a5,7 0,1 0,-10 0"/>
-              <path android:fillColor="#E87968" android:pathData="M50,65Q54,61 58,65L54,70z"/>
-              <path android:fillColor="#171725" android:pathData="M52,70h4v5h-4z"/>
-              <path android:fillColor="#FFB65B" android:pathData="M17,93h74v4h-74z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#171528" android:pathData="M14,0h80c8,0 14,6 14,14v80c0,8 -6,14 -14,14h-80c-8,0 -14,-6 -14,-14v-80c0,-8 6,-14 14,-14z"/>
+              <path android:fillColor="#FFAA42" android:pathData="M70,3L39,51h20l-10,49 39,-59L65,41z"/>
+              <path android:fillColor="#343348" android:pathData="M17,44L25,9 47,28Q55,23 63,28L85,9 92,46Q101,61 91,78Q80,96 54,96Q28,96 17,78Q8,61 17,44z"/>
+              <path android:fillColor="#F8F1E9" android:pathData="M22,45L28,17 48,34Q55,29 62,34L82,17 88,46Q96,59 87,75Q77,89 54,89Q31,89 21,75Q12,59 22,45z"/>
+              <path android:fillColor="#D98B67" android:pathData="M29,27L33,20 47,36 39,42zM62,36L77,20 81,27 70,42z"/>
+              <path android:fillColor="#263044" android:pathData="M34,54c0,-6 4,-10 9,-10s9,4 9,10s-4,10 -9,10s-9,-4 -9,-10zM56,54c0,-6 4,-10 9,-10s9,4 9,10s-4,10 -9,10s-9,-4 -9,-10z"/>
+              <path android:fillColor="#EFBF68" android:pathData="M40,49c-2,0 -3,2 -3,5s1,5 3,5s3,-2 3,-5s-1,-5 -3,-5zM62,49c-2,0 -3,2 -3,5s1,5 3,5s3,-2 3,-5s-1,-5 -3,-5z"/>
+              <path android:fillColor="#D77C83" android:pathData="M49,68Q54,63 59,68L54,73z"/>
+              <path android:fillColor="#3B3948" android:pathData="M52,72h4v5h-4z"/>
+              <path android:fillColor="#FFB45A" android:pathData="M25,94h58v4h-58z"/>
           </vector>
           EOF
 
           cat > app/src/main/assets/cat-mascot.svg <<'EOF'
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340">
             <defs>
-              <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#242044"/><stop offset=".58" stop-color="#a43e55"/><stop offset="1" stop-color="#ff9b3f"/></linearGradient>
-              <linearGradient id="fur" x2="1" y2="1"><stop stop-color="#f4eee8"/><stop offset=".5" stop-color="#aab0c1"/><stop offset="1" stop-color="#42495d"/></linearGradient>
-              <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff08a"/><stop offset="1" stop-color="#ff8c22"/></linearGradient>
-              <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#201b3b"/><stop offset=".48" stop-color="#8c3855"/><stop offset="1" stop-color="#ffad55"/></linearGradient>
+              <linearGradient id="fur" x2=".8" y2="1"><stop stop-color="#fff8ef"/><stop offset=".58" stop-color="#e7e5eb"/><stop offset="1" stop-color="#aab1c3"/></linearGradient>
+              <linearGradient id="bolt" x2="0" y2="1"><stop stop-color="#fff39a"/><stop offset="1" stop-color="#ff941f"/></linearGradient>
+              <filter id="glow"><feGaussianBlur stdDeviation="8" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="shadow"><feGaussianBlur stdDeviation="9"/></filter>
             </defs>
             <rect width="900" height="340" fill="url(#sky)"/>
-            <path d="M0 230L70 170 130 220 205 155 270 225 350 165 430 230 510 160 600 225 680 155 760 225 830 165 900 220V340H0Z" fill="#15192b"/>
-            <path d="M0 300Q220 270 450 300T900 300V340H0Z" fill="#101827"/>
-            <g fill="#f6bd71" opacity=".8"><path d="M95 185h52v115H95zM110 145h22v40h-22zM101 137h40v8h-40z"/><path d="M760 190h42v110h-42zM773 150h16v40h-16z"/></g>
-            <path d="M430 15L365 128h52l-30 94 104-135h-57l34-72z" fill="url(#gold)" stroke="#fff0a0" stroke-width="5" filter="url(#glow)"/>
-            <g transform="translate(230 10)">
-              <path d="M55 105L70 5 145 63Q185 45 225 63L300 5 318 112Q355 170 320 230Q282 286 185 286Q88 286 48 230Q12 170 55 105Z" fill="url(#fur)" stroke="#25283a" stroke-width="10"/>
-              <path d="M83 111L94 38 147 82Q185 67 222 82L277 38 289 111Q314 157 284 211Q252 252 185 252Q118 252 86 211Q58 157 83 111Z" fill="#d8d7d8"/>
-              <path d="M105 145Q139 121 165 148M205 148Q232 121 265 145" fill="none" stroke="#171b2a" stroke-width="13" stroke-linecap="round"/>
-              <path d="M126 155l27 3M217 158l27 -3" stroke="#f6b65e" stroke-width="7" stroke-linecap="round"/>
-              <path d="M170 190Q185 177 200 190L185 205Z" fill="#d97f83"/>
-              <path d="M185 205v17m0 0q-18 15 -29 -2m29 2q18 15 29 -2" fill="none" stroke="#343747" stroke-width="6" stroke-linecap="round"/>
-              <path d="M105 194L35 184M105 211L29 218M265 194L335 184M265 211L341 218" stroke="#f1e4d6" stroke-width="4" stroke-linecap="round"/>
-              <path d="M66 262Q185 220 304 262L350 330H20Z" fill="#171c2d" stroke="#e17b44" stroke-width="5"/>
-              <path d="M185 270l-17 27h19l-8 27 31-39h-19l9-15z" fill="#ffad43" filter="url(#glow)"/>
-              <path d="M115 126h140" stroke="#111827" stroke-width="20" opacity=".8"/>
-              <rect x="95" y="113" width="180" height="53" rx="20" fill="#111827" stroke="#f7a45a" stroke-width="5"/>
-              <path d="M116 138h138" stroke="#f9d5a2" stroke-width="4" opacity=".8"/>
+            <circle cx="690" cy="105" r="74" fill="#ffbf79" opacity=".65" filter="url(#glow)"/>
+            <path d="M0 245L80 178 135 221 225 154 300 229 390 169 480 236 565 163 655 230 735 170 815 232 900 174V340H0Z" fill="#171a2d"/>
+            <g fill="#f7b86f" opacity=".72">
+              <path d="M75 205h52v105H75zM91 160h20v45H91zM82 151h38v9H82z"/>
+              <path d="M760 206h45v104h-45zM774 167h17v39h-17zM765 158h35v9h-35z"/>
+              <path d="M185 242h38v68h-38zM195 222h18v20h-18z"/>
             </g>
-            <text x="450" y="326" fill="#fff1d5" font-family="Arial,sans-serif" font-size="22" font-weight="900" text-anchor="middle" letter-spacing="5">POLTAVA POWER CONTROL</text>
+            <path d="M470 10L386 143h61l-34 104 137-161h-69l42-76z" fill="url(#bolt)" stroke="#fff3b4" stroke-width="5" filter="url(#glow)"/>
+            <ellipse cx="450" cy="302" rx="230" ry="22" fill="#080d19" opacity=".42" filter="url(#shadow)"/>
+            <g transform="translate(286 15)">
+              <path d="M65 124L91 22 166 82Q204 61 243 82L321 22 340 127Q378 190 339 259Q301 316 204 316Q107 316 66 259Q25 190 65 124Z" fill="#25283a" opacity=".35" transform="translate(0 8)"/>
+              <path d="M65 117L91 17 166 77Q204 56 243 77L321 17 340 120Q378 185 339 253Q301 310 204 310Q107 310 66 253Q25 185 65 117Z" fill="url(#fur)" stroke="#343349" stroke-width="9"/>
+              <path d="M83 100L100 37 158 87Q204 65 251 87L309 37 322 103Q340 162 307 223Q274 278 204 278Q134 278 99 223Q66 162 83 100Z" fill="#fffaf4"/>
+              <path d="M93 46L102 35 153 84 132 98Z" fill="#d88762"/>
+              <path d="M255 84L309 35 319 47 276 99Z" fill="#d88762"/>
+              <ellipse cx="151" cy="158" rx="23" ry="31" fill="#26314a"/>
+              <ellipse cx="257" cy="158" rx="23" ry="31" fill="#26314a"/>
+              <ellipse cx="157" cy="158" rx="8" ry="18" fill="#f4c46c"/>
+              <ellipse cx="251" cy="158" rx="8" ry="18" fill="#f4c46c"/>
+              <circle cx="161" cy="147" r="5" fill="#fff"/>
+              <circle cx="255" cy="147" r="5" fill="#fff"/>
+              <path d="M185 194Q204 181 223 194L204 211Z" fill="#d87983"/>
+              <path d="M204 211v17m0 0q-19 17 -34 -2m34 2q19 17 34 -2" fill="none" stroke="#454052" stroke-width="6" stroke-linecap="round"/>
+              <path d="M106 200L41 189M107 218L35 224M302 200L367 189M301 218L373 224" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+              <path d="M119 281Q204 254 289 281L331 340H78Z" fill="#22243a" stroke="#f09a50" stroke-width="6"/>
+              <path d="M204 285l-18 26h20l-9 27 36-40h-21l10-13z" fill="url(#bolt)" filter="url(#glow)"/>
+              <path d="M137 121Q151 108 167 120M242 120Q258 108 272 121" fill="none" stroke="#b8a6a5" stroke-width="5" stroke-linecap="round"/>
+            </g>
+            <text x="450" y="328" fill="#fff0d1" font-family="Arial,sans-serif" font-size="20" font-weight="900" text-anchor="middle" letter-spacing="5">POLTAVA POWER CONTROL</text>
           </svg>
           EOF
 

@@ -317,7 +317,7 @@ jobs:
             if(!data || !data.confirmed || data.queue!=='1.1' || data.date!==today) throw new Error('Немає підтвердженого графіка на сьогодні');
             const fetched=data.fetchedAt?new Date(data.fetchedAt).getTime():0;
             if(!fetched) throw new Error('Невідомий час оновлення');
-            const clean=(items)=>Array.isArray(items)?items.filter(p=>Number.isInteger(p.start)&&Number.isInteger(p.end)&&p.start>=0&&p.start<1440&&p.end>=0&&p.end<=1440&&p.start!==p.end).sort((a,b)=>a.start-b.start):[];
+            const clean=(items)=>window.SvitloSchedule.normalize(items);
             if(!Array.isArray(data.outages)) throw new Error('Некоректний список інтервалів');
             return {today:clean(data.outages),tomorrow:clean(data.tomorrowOutages)};
           }

@@ -1,12 +1,12 @@
 
-name: Build Svitlo Poltava 3.4
+name: Build Svitlo Poltava 4.0
 
 on:
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/multilang-4.0" ]
     paths-ignore:
       - "app/src/main/assets/schedule.json"
 
@@ -59,6 +59,7 @@ jobs:
           cat > build.gradle <<'EOF'
           plugins {
               id 'com.android.application' version '8.7.3' apply false
+              id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
           }
           EOF
 
@@ -70,6 +71,7 @@ jobs:
           cat > app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
           }
           android {
               namespace 'ua.svitlopoltava.widget'
@@ -78,8 +80,15 @@ jobs:
                   applicationId 'ua.svitlopoltava.widget'
                   minSdk 26
                   targetSdk 28
-                  versionCode 6
-                  versionName '3.4'
+                  versionCode 7
+                  versionName '4.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
               }
           }
           dependencies {
@@ -113,30 +122,31 @@ jobs:
           </manifest>
           EOF
 
-          cat > app/src/main/java/ua/svitlopoltava/widget/MainActivity.java <<'EOF'
-          package ua.svitlopoltava.widget;
+          cat > app/src/main/kotlin/ua/svitlopoltava/widget/MainActivity.kt <<'EOF'
+          package ua.svitlopoltava.widget
 
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.webkit.WebView;
-          import android.webkit.WebSettings;
-          import android.view.ViewGroup;
+          import android.app.Activity
+          import android.os.Bundle
+          import android.webkit.WebSettings
+          import android.webkit.WebView
+          import android.view.ViewGroup
 
-          public class MainActivity extends Activity {
-              @Override
-              public void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  LightWidget.enqueueRefresh(this);
-                  WebView web = new WebView(this);
-                  web.setLayoutParams(new ViewGroup.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT,
-                      ViewGroup.LayoutParams.MATCH_PARENT));
-                  WebSettings settings = web.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
-                  setContentView(web);
-                  web.loadUrl("file:///android_asset/index.html");
+          class MainActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  LightWidget.enqueueRefresh(this)
+                  val web = WebView(this).apply {
+                      layoutParams = ViewGroup.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.MATCH_PARENT
+                      )
+                      settings.javaScriptEnabled = true
+                      settings.domStorageEnabled = true
+                      settings.cacheMode = WebSettings.LOAD_DEFAULT
+                      overScrollMode = WebView.OVER_SCROLL_NEVER
+                  }
+                  setContentView(web)
+                  web.loadUrl("file:///android_asset/index.html")
               }
           }
           EOF
@@ -302,8 +312,9 @@ jobs:
             Дані надходять автоматично з публічного графіка. Оголошення Полтаваобленерго перевіряється окремо. За відсутності свіжих даних графік не вважається підтвердженим.
           </div>
 
-          <p class="muted">СВІТЛО ПОЛТАВА · Версія 3.1</p>
+          <p class="muted">СВІТЛО ПОЛТАВА · Версія 4.0</p>
 
+          <script src="schedule-engine.js"></script>
           <script>
           let selectedDay=0, selectedMode=0;
           let schedules=[[],[]];
@@ -313,7 +324,7 @@ jobs:
             if(!data || !data.confirmed || data.queue!=='1.1' || data.date!==today) throw new Error('Немає підтвердженого графіка на сьогодні');
             const fetched=data.fetchedAt?new Date(data.fetchedAt).getTime():0;
             if(!fetched) throw new Error('Невідомий час оновлення');
-            const clean=(items)=>Array.isArray(items)?items.filter(p=>Number.isInteger(p.start)&&Number.isInteger(p.end)&&p.start>=0&&p.start<1440&&p.end>=0&&p.end<=1440&&p.start!==p.end).sort((a,b)=>a.start-b.start):[];
+            const clean=(items)=>window.SvitloSchedule.normalize(items);
             if(!Array.isArray(data.outages)) throw new Error('Некоректний список інтервалів');
             return {today:clean(data.outages),tomorrow:clean(data.tomorrowOutages)};
           }
@@ -377,39 +388,14 @@ jobs:
             return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
           }
           function getTransition(arr, now){
-            if(!arr.length) return {label:'Графік ще не оприлюднено',seconds:0,target:-1};
-            if(selectedDay===1){
-              const first=arr.slice().sort((a,b)=>a.start-b.start)[0];
-              const midnight=new Date(now);
-              midnight.setDate(midnight.getDate()+1);
-              midnight.setHours(0,0,0,0);
-              const seconds=Math.max(0,Math.floor((midnight.getTime()-now.getTime())/1000)+first.start*60);
-              return {label:'До першого вимкнення завтра',seconds,target:first.start};
-            }
-            const minute=now.getHours()*60+now.getMinutes();
-            const second=now.getSeconds();
-            const sorted=arr.slice().sort((a,b)=>a.start-b.start);
-            const active=sorted.find(p=>p.end>p.start?(minute>=p.start&&minute<p.end):(minute>=p.start||minute<p.end));
-            let target=-1,label='';
-            if(active){
-              target=active.end;
-              label='До увімкнення світла';
-            }else{
-              const next=sorted.find(p=>p.start>minute);
-              if(next){target=next.start;label='До вимкнення світла';}
-            }
-            if(target<0)return {label:'За графіком перемикань більше немає',seconds:0,target:-1};
-            let seconds=(target-minute)*60-second;
-            if(seconds<=0)seconds+=1440*60;
-            return {label,seconds,target};
+            return window.SvitloSchedule.getTransition(arr, now, selectedDay);
           }
           function updateCountdown(){
             const arr=schedules[selectedDay];
             const t=getTransition(arr,new Date());
             document.getElementById('countdownLabel').textContent=t.label;
             if(t.target<0){document.getElementById('countdownValue').textContent='—';return;}
-            const h=Math.floor(t.seconds/3600),m=Math.floor((t.seconds%3600)/60),s=t.seconds%60;
-            document.getElementById('countdownValue').textContent=[h,m,s].map(v=>String(v).padStart(2,'0')).join(':');
+            document.getElementById('countdownValue').textContent=window.SvitloSchedule.formatDuration(t.seconds);
           }
           function renderOutageList(arr){
             const root=document.getElementById('outageList');
@@ -971,11 +957,14 @@ jobs:
           </svg>
           EOF
 
+      - name: Compile TypeScript schedule engine
+        run: npx --yes esbuild app/src/main/ts/schedule-engine.ts --bundle --format=iife --target=es2017 --outfile=app/src/main/assets/schedule-engine.js
+
       - name: Build APK
         run: gradle assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
-          name: svitlo-poltava-3-4
+          name: svitlo-poltava-4-0
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14

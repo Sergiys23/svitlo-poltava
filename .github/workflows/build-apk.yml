@@ -580,6 +580,8 @@ jobs:
           import java.util.concurrent.TimeUnit;
 
           public class LightWidget extends AppWidgetProvider {
+              public static final String ACTION_CYCLE_QUEUE = "ua.svitlopoltava.widget.CYCLE_QUEUE";
+              private static final String[] QUEUES = {"1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"};
               public static void enqueueRefresh(Context context) {
                   Constraints constraints = new Constraints.Builder()
                       .setRequiredNetworkType(NetworkType.CONNECTED).build();
@@ -598,6 +600,12 @@ jobs:
                   AppWidgetManager manager = AppWidgetManager.getInstance(context);
                   for (int id : ids) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
+                      String queue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE).getString("selected_queue", "1.1");
+                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + queue + " · НАТИСНИ, ЩОБ ЗМІНИТИ");
+                      Intent cycle = new Intent(context, LightWidget.class).setAction(ACTION_CYCLE_QUEUE);
+                      PendingIntent cyclePending = PendingIntent.getBroadcast(context, 2201, cycle,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                      views.setOnClickPendingIntent(R.id.widget_queue, cyclePending);
                       views.setTextViewText(R.id.widget_status, "ПІДКЛЮЧАЄМОСЯ ДО ГРАФІКА");
                       views.setTextViewText(R.id.widget_next, "Перевіряємо актуальні дані…");
                       views.setTextViewText(R.id.widget_outage, "Підчерга 1.1 · Полтава");
@@ -610,6 +618,20 @@ jobs:
                       views.setOnClickPendingIntent(R.id.widget_root, pending);
                       manager.updateAppWidget(id, views);
                   }
+              }
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  if (ACTION_CYCLE_QUEUE.equals(intent.getAction())) {
+                      android.content.SharedPreferences prefs = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE);
+                      String current = prefs.getString("selected_queue", "1.1");
+                      int index = 0;
+                      for (int i = 0; i < QUEUES.length; i++) if (QUEUES[i].equals(current)) index = i;
+                      prefs.edit().putString("selected_queue", QUEUES[(index + 1) % QUEUES.length]).apply();
+                      enqueueRefresh(context);
+                      return;
+                  }
+                  super.onReceive(context, intent);
               }
 
               @Override
@@ -693,11 +715,17 @@ jobs:
                       data = new JSONObject(body.toString());
                       ZonedDateTime now = ZonedDateTime.now(ZONE);
                       if (!data.optBoolean("confirmed", false) ||
-                          !"1.1".equals(data.optString("queue")) ||
                           !now.toLocalDate().toString().equals(data.optString("date"))) {
                           throw new IllegalStateException("Графік не підтверджено на сьогодні");
                       }
-                      JSONArray intervals = data.optJSONArray("outages");
+                      String selectedQueue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE)
+                          .getString("selected_queue", "1.1");
+                      JSONObject queueMap = data.optJSONObject("queues");
+                      JSONObject selected = queueMap == null ? null : queueMap.optJSONObject(selectedQueue);
+                      if (selected == null || !selected.optBoolean("confirmed", false)) {
+                          throw new IllegalStateException("Немає підтвердженого графіка для черги " + selectedQueue);
+                      }
+                      JSONArray intervals = selected.optJSONArray("outages");
                       if (intervals == null || intervals.length() > 24) {
                           throw new IllegalStateException("Некоректний список відключень");
                       }
@@ -718,9 +746,12 @@ jobs:
                           try {
                               JSONObject previous = new JSONObject(cached);
                               String today = ZonedDateTime.now(ZONE).toLocalDate().toString();
-                              if ("1.1".equals(previous.optString("queue")) &&
-                                  today.equals(previous.optString("date")) &&
-                                  previous.optBoolean("confirmed", false)) {
+                              String selectedQueue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE)
+                                  .getString("selected_queue", "1.1");
+                              JSONObject previousQueues = previous.optJSONObject("queues");
+                              JSONObject previousSelected = previousQueues == null ? null : previousQueues.optJSONObject(selectedQueue);
+                              if (today.equals(previous.optString("date")) && previous.optBoolean("confirmed", false) &&
+                                  previousSelected != null && previousSelected.optBoolean("confirmed", false)) {
                                   data = previous;
                                   stale = true;
                               }
@@ -750,6 +781,12 @@ jobs:
                   int[] ids = manager.getAppWidgetIds(new ComponentName(context, LightWidget.class));
                   for (int id : ids) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
+                      String queue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE).getString("selected_queue", "1.1");
+                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + queue + " · НАТИСНИ, ЩОБ ЗМІНИТИ");
+                      Intent cycle = new Intent(context, LightWidget.class).setAction(LightWidget.ACTION_CYCLE_QUEUE);
+                      PendingIntent cyclePending = PendingIntent.getBroadcast(context, 2201, cycle,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                      views.setOnClickPendingIntent(R.id.widget_queue, cyclePending);
                       views.setTextViewText(R.id.widget_status, title);
                       views.setTextViewText(R.id.widget_next, detail);
                       views.setTextViewText(R.id.widget_outage, "Черга 1.1 · Полтава");
@@ -771,7 +808,11 @@ jobs:
 
               private void updateWidget(Context context, JSONObject data, boolean stale) throws Exception {
                   ZonedDateTime now = ZonedDateTime.now(ZONE);
-                  JSONArray raw = data.getJSONArray("outages");
+                  String selectedQueue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE)
+                      .getString("selected_queue", "1.1");
+                  JSONObject queueMap = data.getJSONObject("queues");
+                  JSONObject selected = queueMap.getJSONObject(selectedQueue);
+                  JSONArray raw = selected.getJSONArray("outages");
                   ArrayList<int[]> intervals = new ArrayList<>();
                   for (int i = 0; i < raw.length(); i++) {
                       JSONObject item = raw.getJSONObject(i);
@@ -843,6 +884,11 @@ jobs:
                   int[] ids = manager.getAppWidgetIds(new ComponentName(context, LightWidget.class));
                   for (int id : ids) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
+                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + selectedQueue + " · НАТИСНИ, ЩОБ ЗМІНИТИ");
+                      Intent cycle = new Intent(context, LightWidget.class).setAction(LightWidget.ACTION_CYCLE_QUEUE);
+                      PendingIntent cyclePending = PendingIntent.getBroadcast(context, 2201, cycle,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                      views.setOnClickPendingIntent(R.id.widget_queue, cyclePending);
                       views.setTextViewText(R.id.widget_status, status);
                       views.setTextViewText(R.id.widget_next, nextText);
                       views.setTextViewText(R.id.widget_outage, outageText);

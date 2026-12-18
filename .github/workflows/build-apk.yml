@@ -2,6 +2,8 @@
 name: Build Svitlo Poltava 4.0
 
 on:
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
   push:
     branches: [ "main", "feature/multilang-4.0" ]

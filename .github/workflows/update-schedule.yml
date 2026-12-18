@@ -1,6 +1,11 @@
 name: Update electricity schedule
 
 on:
+  push:
+    branches: ["main"]
+    paths:
+      - "scripts/update_schedule.py"
+      - ".github/workflows/update-schedule.yml"
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:

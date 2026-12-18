@@ -1,0 +1,31 @@
+name: iOS build validation
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-build.yml"
+  push:
+    branches: ["feature/ios-pwa-shared-schedule"]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+jobs:
+  simulator-build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: |
+          cd ios
+          xcodegen generate
+      - name: Build iOS app and WidgetKit extension
+        run: |
+          xcodebuild -project ios/SvitloPoltava.xcodeproj \
+            -scheme SvitloPoltava \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build

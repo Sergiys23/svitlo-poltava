@@ -80,7 +80,7 @@ jobs:
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">\n              <uses-permission android:name="android.permission.INTERNET"/>
               <application
                   android:allowBackup="true"
                   android:label="Світло Полтава"
@@ -337,14 +337,116 @@ jobs:
           import android.appwidget.AppWidgetProvider;
           import android.appwidget.AppWidgetManager;
           import android.content.Context;
-          import android.widget.RemoteViews;
+          import androidx.work.Constraints;
+          import androidx.work.ExistingPeriodicWorkPolicy;
+          import androidx.work.NetworkType;
+          import androidx.work.PeriodicWorkRequest;
+          import androidx.work.OneTimeWorkRequest;
+          import androidx.work.WorkManager;
+          import java.util.concurrent.TimeUnit;
 
           public class LightWidget extends AppWidgetProvider {
               @Override
               public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-                  for (int id : ids) {
-                      RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_light);
-                      m.updateAppWidget(id, v);
+                  Constraints constraints = new Constraints.Builder()
+                      .setRequiredNetworkType(NetworkType.CONNECTED).build();
+                  PeriodicWorkRequest periodic = new PeriodicWorkRequest.Builder(
+                      ScheduleWorker.class, 15, TimeUnit.MINUTES)
+                      .setConstraints(constraints).build();
+                  WorkManager.getInstance(c).enqueueUniquePeriodicWork(
+                      "svitlo_schedule_refresh", ExistingPeriodicWorkPolicy.KEEP, periodic);
+                  OneTimeWorkRequest now = new OneTimeWorkRequest.Builder(ScheduleWorker.class)
+                      .setConstraints(constraints).build();
+                  WorkManager.getInstance(c).enqueue(now);
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/ua/svitlopoltava/widget/ScheduleWorker.java <<'EOF'
+          package ua.svitlopoltava.widget;
+
+          import android.appwidget.AppWidgetManager;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.widget.RemoteViews;
+          import androidx.annotation.NonNull;
+          import androidx.work.Worker;
+          import androidx.work.WorkerParameters;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.io.BufferedReader;
+          import java.io.InputStreamReader;
+          import java.time.LocalTime;
+          import java.time.ZoneId;
+          import java.time.ZonedDateTime;
+
+          public class ScheduleWorker extends Worker {
+              private static final String FEED =
+                  "https://raw.githubusercontent.com/Sergiys23/svitlo-poltava/main/app/src/main/assets/schedule.json";
+
+              public ScheduleWorker(@NonNull Context context, @NonNull WorkerParameters params) {
+                  super(context, params);
+              }
+
+              @NonNull @Override public Result doWork() {
+                  try {
+                      HttpURLConnection conn = (HttpURLConnection) new URL(FEED).openConnection();
+                      conn.setConnectTimeout(12000);
+                      conn.setReadTimeout(12000);
+                      conn.setRequestProperty("Cache-Control", "no-cache");
+                      if (conn.getResponseCode() != 200) return Result.retry();
+                      BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                      StringBuilder body = new StringBuilder();
+                      String line;
+                      while ((line = reader.readLine()) != null) body.append(line);
+                      reader.close();
+                      conn.disconnect();
+
+                      JSONObject data = new JSONObject(body.toString());
+                      if (!data.optBoolean("confirmed", false) ||
+                          !"1.1".equals(data.optString("queue")) ||
+                          !ZonedDateTime.now(ZoneId.of("Europe/Kyiv")).toLocalDate().toString()
+                              .equals(data.optString("date"))) return Result.retry();
+
+                      JSONArray outages = data.getJSONArray("outages");
+                      int now = LocalTime.now(ZoneId.of("Europe/Kyiv")).getHour() * 60
+                          + LocalTime.now(ZoneId.of("Europe/Kyiv")).getMinute();
+                      boolean isOff = false;
+                      int next = -1;
+                      for (int i = 0; i < outages.length(); i++) {
+                          JSONObject interval = outages.getJSONObject(i);
+                          int start = interval.getInt("start");
+                          int end = interval.getInt("end");
+                          boolean contains = end > start ? now >= start && now < end : now >= start || now < end;
+                          if (contains) {
+                              isOff = true;
+                              next = end;
+                              break;
+                          }
+                          if (start > now && (next < 0 || start < next)) next = start;
+                      }
+                      String status = isOff ? "🔴 Немає світла" : "🟢 Є світло за графіком";
+                      String upcoming = next < 0 ? "Наступних вимкнень немає" :
+                          (isOff ? "Увімкнення о " : "Вимкнення о ") +
+                          String.format(java.util.Locale.ROOT, "%02d:%02d", (next / 60) % 24, next % 60);
+                      String updated = "Оновлено " + ZonedDateTime.now(ZoneId.of("Europe/Kyiv"))
+                          .toLocalTime().withSecond(0).withNano(0).toString();
+
+                      Context context = getApplicationContext();
+                      AppWidgetManager manager = AppWidgetManager.getInstance(context);
+                      int[] ids = manager.getAppWidgetIds(new ComponentName(context, LightWidget.class));
+                      for (int id : ids) {
+                          RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
+                          views.setTextViewText(R.id.widget_status, status);
+                          views.setTextViewText(R.id.widget_next, upcoming);
+                          views.setTextViewText(R.id.widget_updated, updated);
+                          manager.updateAppWidget(id, views);
+                      }
+                      return Result.success();
+                  } catch (Exception e) {
+                      return Result.retry();
                   }
               }
           }
@@ -355,29 +457,40 @@ jobs:
               android:layout_width="match_parent"
               android:layout_height="match_parent"
               android:orientation="vertical"
-              android:padding="16dp"
+              android:padding="14dp"
               android:background="#17233B">
               <TextView
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="⚡ СВІТЛО ПОЛТАВА"
+                  android:text="⚡ СВІТЛО ПОЛТАВА · 1.1"
                   android:textColor="#FFFFFF"
-                  android:textSize="18sp"
+                  android:textSize="16sp"
                   android:textStyle="bold"/>
               <TextView
+                  android:id="@+id/widget_status"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="Черга 1.1"
+                  android:text="Завантаження графіка…"
+                  android:textColor="#FFFFFF"
+                  android:textSize="17sp"
+                  android:textStyle="bold"
+                  android:paddingTop="10dp"/>
+              <TextView
+                  android:id="@+id/widget_next"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Очікуємо дані"
                   android:textColor="#72C7FF"
                   android:textSize="14sp"
-                  android:paddingTop="8dp"/>
+                  android:paddingTop="6dp"/>
               <TextView
+                  android:id="@+id/widget_updated"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="Відкрий застосунок для перегляду графіка"
-                  android:textColor="#FFFFFF"
-                  android:textSize="13sp"
-                  android:paddingTop="12dp"/>
+                  android:text="Дані ще не оновлено"
+                  android:textColor="#AAB8CC"
+                  android:textSize="11sp"
+                  android:paddingTop="8dp"/>
           </LinearLayout>
           EOF
 

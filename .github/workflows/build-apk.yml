@@ -4,7 +4,7 @@ name: Build Svitlo Poltava 4.0
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/multilang-4.0" ]
     paths-ignore:
       - "app/src/main/assets/schedule.json"
 

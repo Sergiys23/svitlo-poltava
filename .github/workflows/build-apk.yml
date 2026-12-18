@@ -1,5 +1,5 @@
 
-name: Build Svitlo Poltava 5.0
+name: Build Svitlo Poltava 5.1
 
 on:
   pull_request:
@@ -81,8 +81,8 @@ jobs:
                   applicationId 'ua.svitlopoltava.widget'
                   minSdk 26
                   targetSdk 28
-                  versionCode 11
-                  versionName '5.0'
+                  versionCode 12
+                  versionName '5.1'
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -489,7 +489,7 @@ jobs:
             Дані надходять автоматично з публічного графіка. Оголошення Полтаваобленерго перевіряється окремо. За відсутності свіжих даних графік не вважається підтвердженим.
           </div>
 
-          <p class="muted">СВІТЛО ПОЛТАВА · Версія 4.2</p>
+          <p class="muted">СВІТЛО ПОЛТАВА · Версія 5.1</p>
 
           <script>
           let selectedDay=0, selectedMode=0, selectedQueue='1.1';
@@ -519,14 +519,17 @@ jobs:
           function showSchedule(data, stale){
             const parsed=validateFeed(data);
             const fetched=data.fetchedAt?new Date(data.fetchedAt).getTime():0;
-            if(!stale && Date.now()-fetched>60*60*1000) throw new Error('Дані старші за 60 хвилин');
+            const age=Date.now()-fetched;
+            if(!fetched || age < -5*60*1000) throw new Error('Некоректний час оновлення графіка');
+            if(age>3*60*60*1000) throw new Error('Дані старші за 3 години');
+            const isStale=stale || age>60*60*1000;
             schedules[0]=parsed.today;
             schedules[1]=parsed.tomorrow;
             const stamp=data.fetchedAt?new Date(data.fetchedAt).toLocaleString('uk-UA'):'час невідомий';
-            document.getElementById('feedStatus').textContent=(stale?'ОСТАННІ ДОСТУПНІ ДАНІ · ':'Графік оновлено: ')+stamp;
+            document.getElementById('feedStatus').textContent=(isStale?'ЗАСТАРІЛІ ДАНІ · ':'Графік оновлено: ')+stamp;
             document.getElementById('feedSource').textContent='Черга '+selectedQueue+' · '+(data.sourceType||'публічний графік')+' · Telegram ПОЕ: '+(data.officialNoticeSeen?'оголошення знайдено':'без підтвердження');
             document.getElementById('tomorrow').textContent=parsed.tomorrow.length?'Завтра':'Завтра · ще немає графіка';
-            document.getElementById('notice').textContent=stale
+            document.getElementById('notice').textContent=isStale
               ? 'Показано останній збережений графік. Він може бути застарілим. Перевір офіційні повідомлення перед тим, як планувати важливі справи.'
               : 'Години взято з публічного агрегатора; Telegram Полтаваобленерго використовується як додаткова перевірка регіонального оголошення. Аварійні відключення можуть відрізнятися від ГПВ.';
             draw();
@@ -880,6 +883,13 @@ jobs:
                           !now.toLocalDate().toString().equals(data.optString("date"))) {
                           throw new IllegalStateException("Графік не підтверджено на сьогодні");
                       }
+                      long fetchedAt;
+                      try { fetchedAt = java.time.OffsetDateTime.parse(data.optString("fetchedAt")).toInstant().toEpochMilli(); }
+                      catch (Exception ignored) { throw new IllegalStateException("Невідомий час оновлення графіка"); }
+                      long ageMillis = System.currentTimeMillis() - fetchedAt;
+                      if (ageMillis < -5 * 60 * 1000L || ageMillis > 3 * 60 * 60 * 1000L) {
+                          throw new IllegalStateException("Графік застарів або має некоректний час оновлення");
+                      }
                       String selectedQueue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE)
                           .getString("selected_queue", "1.1");
                       JSONObject queueMap = data.optJSONObject("queues");
@@ -1232,14 +1242,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: svitlo-poltava-5-0
+          name: svitlo-poltava-5-1
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
       - name: Publish update release
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.0
-          name: Svitlo Poltava 5.0
+          tag_name: v5.1
+          name: Svitlo Poltava 5.1
           files: app/build/outputs/apk/debug/app-debug.apk

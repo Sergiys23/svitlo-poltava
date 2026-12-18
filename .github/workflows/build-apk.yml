@@ -1042,13 +1042,13 @@ jobs:
 
                   String status = stale
                       ? (off ? "СТАРИЙ ГРАФІК · ВІДКЛЮЧЕННЯ" : "СТАРИЙ ГРАФІК · Є СВІТЛО ЗА ПЛАНОМ")
-                      : (off ? "🔴 НЕМАЄ СВІТЛА" : "🟢 Є СВІТЛО ЗА ГРАФІКОМ");
+                      : (off ? "🔴 НЕМАЄ СВІТЛА" : "🟢 Є СВІТЛО");
                   String nextText;
                   long remainingSeconds = 0;
                   if (transitionMinute < 0) {
                       nextText = "Сьогодні більше немає перемикань за графіком";
                   } else {
-                      nextText = (off ? "Увімкнення о " : "Вимкнення о ") + time(transitionMinute);
+                      nextText = (off ? "ВКЛЮЧЕННЯ · " : "ВІДКЛЮЧЕННЯ · ") + time(transitionMinute);
                       remainingSeconds = (long)(transitionMinute - minute) * 60L - second;
                       if (remainingSeconds <= 0) remainingSeconds += 86400L;
                   }
@@ -1063,7 +1063,7 @@ jobs:
                   int[] ids = manager.getAppWidgetIds(new ComponentName(context, LightWidget.class));
                   for (int id : ids) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
-                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + selectedQueue + " · НАТИСНИ, ЩОБ ЗМІНИТИ");
+                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + selectedQueue);
                       Intent cycle = new Intent(context, LightWidget.class).setAction(LightWidget.ACTION_CYCLE_QUEUE);
                       PendingIntent cyclePending = PendingIntent.getBroadcast(context, 2201, cycle,
                           PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -1105,10 +1105,10 @@ jobs:
               android:id="@+id/widget_root"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:minHeight="70dp"
+              android:minHeight="104dp"
               android:orientation="vertical"
               android:gravity="center"
-              android:padding="5dp"
+              android:padding="8dp"
               android:background="#111725">
               <TextView
                   android:id="@+id/widget_queue"
@@ -1116,7 +1116,7 @@ jobs:
                   android:layout_height="wrap_content"
                   android:text="ЧЕРГА 1.1"
                   android:textColor="#FFB267"
-                  android:textSize="9sp"
+                  android:textSize="17sp"
                   android:gravity="center"
                   android:textStyle="bold"
                   android:maxLines="1"
@@ -1127,7 +1127,7 @@ jobs:
                   android:layout_height="wrap_content"
                   android:text="СТАН СВІТЛА"
                   android:textColor="#F7F4EF"
-                  android:textSize="10sp"
+                  android:textSize="18sp"
                   android:gravity="center"
                   android:textStyle="bold"
                   android:paddingTop="2dp"
@@ -1139,7 +1139,7 @@ jobs:
                   android:layout_height="wrap_content"
                   android:text="Очікуємо графік"
                   android:textColor="#29DCC8"
-                  android:textSize="9sp"
+                  android:textSize="15sp"
                   android:gravity="center"
                   android:paddingTop="2dp"
                   android:maxLines="1"
@@ -1152,9 +1152,9 @@ jobs:
                   android:format="%s"
                   android:gravity="center"
                   android:textColor="#FFB267"
-                  android:textSize="17sp"
+                  android:textSize="28sp"
                   android:textStyle="bold"
-                  android:paddingTop="1dp"/>
+                  android:paddingTop="2dp"/>
               <TextView
                   android:id="@+id/widget_outage"
                   android:layout_width="0dp"
@@ -1170,10 +1170,10 @@ jobs:
 
           cat > app/src/main/res/xml/light_widget_info.xml <<'EOF'
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-              android:minWidth="70dp"
+              android:minWidth="120dp"
               android:minHeight="70dp"
-              android:minResizeWidth="70dp"
-              android:minResizeHeight="70dp"
+              android:minResizeWidth="110dp"
+              android:minResizeHeight="90dp"
               android:targetCellWidth="1"
               android:targetCellHeight="1"
               android:updatePeriodMillis="0"

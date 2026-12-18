@@ -77,6 +77,9 @@ jobs:
                   versionName '3.0'
               }
           }
+          dependencies {
+              implementation 'androidx.work:work-runtime:2.10.0'
+          }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'

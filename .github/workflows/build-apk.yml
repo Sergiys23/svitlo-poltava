@@ -1,12 +1,12 @@
 
-name: Build Svitlo Poltava 4.3
+name: Build Svitlo Poltava 5.0
 
 on:
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/multilang-5.0" ]
     paths-ignore:
       - "app/src/main/assets/schedule.json"
 
@@ -32,6 +32,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p app/src/main/java/ua/svitlopoltava/widget
+          mkdir -p app/src/main/kotlin/ua/svitlopoltava/widget
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/xml
@@ -59,6 +60,7 @@ jobs:
           cat > build.gradle <<'EOF'
           plugins {
               id 'com.android.application' version '8.7.3' apply false
+              id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
           }
           EOF
 
@@ -70,6 +72,7 @@ jobs:
           cat > app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
           }
           android {
               namespace 'ua.svitlopoltava.widget'
@@ -78,8 +81,15 @@ jobs:
                   applicationId 'ua.svitlopoltava.widget'
                   minSdk 26
                   targetSdk 28
-                  versionCode 10
-                  versionName '4.3'
+                  versionCode 11
+                  versionName '5.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
               }
           }
           dependencies {
@@ -242,46 +252,58 @@ jobs:
           }
           EOF
 
-          cat > app/src/main/java/ua/svitlopoltava/widget/MainActivity.java <<'EOF'
-          package ua.svitlopoltava.widget;
+          cat > app/src/main/kotlin/ua/svitlopoltava/widget/MainActivity.kt <<'EOF'
+          package ua.svitlopoltava.widget
 
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.WebView;
-          import android.webkit.WebSettings;
-          import android.view.ViewGroup;
+          import android.app.Activity
+          import android.os.Bundle
+          import android.webkit.JavascriptInterface
+          import android.webkit.WebSettings
+          import android.webkit.WebView
+          import android.view.ViewGroup
 
-          public class MainActivity extends Activity {
-              private static final String PREFS = "svitlo_settings";
-              private static final String QUEUE_KEY = "selected_queue";
-              public class QueueBridge {
-                  @JavascriptInterface public void checkUpdates() {
-                      runOnUiThread(() -> UpdateManager.check(MainActivity.this, true));
+          class MainActivity : Activity() {
+              private companion object {
+                  const val PREFS = "svitlo_settings"
+                  const val QUEUE_KEY = "selected_queue"
+              }
+
+              inner class QueueBridge {
+                  @JavascriptInterface
+                  fun checkUpdates() {
+                      runOnUiThread { UpdateManager.check(this@MainActivity, true) }
                   }
-                  @JavascriptInterface public String getQueue() {
-                      return getSharedPreferences(PREFS, MODE_PRIVATE).getString(QUEUE_KEY, "1.1");
-                  }
-                  @JavascriptInterface public void setQueue(String queue) {
-                      if (!queue.matches("[1-6]\\.[12]")) return;
-                      getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(QUEUE_KEY, queue).apply();
-                      LightWidget.enqueueRefresh(MainActivity.this);
+
+                  @JavascriptInterface
+                  fun getQueue(): String =
+                      getSharedPreferences(PREFS, MODE_PRIVATE).getString(QUEUE_KEY, "1.1") ?: "1.1"
+
+                  @JavascriptInterface
+                  fun setQueue(queue: String) {
+                      if (!queue.matches(Regex("[1-6]\\.[12]"))) return
+                      getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(QUEUE_KEY, queue).apply()
+                      LightWidget.enqueueRefresh(this@MainActivity)
                   }
               }
-              @Override public void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  LightWidget.enqueueRefresh(this);
-                  UpdateManager.check(this, false);
-                  WebView web = new WebView(this);
-                  web.setLayoutParams(new ViewGroup.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                  WebSettings settings = web.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  web.addJavascriptInterface(new QueueBridge(), "AndroidBridge");
-                  web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
-                  setContentView(web);
-                  web.loadUrl("file:///android_asset/index.html");
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  LightWidget.enqueueRefresh(this)
+                  UpdateManager.check(this, false)
+
+                  val web = WebView(this).apply {
+                      layoutParams = ViewGroup.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.MATCH_PARENT
+                      )
+                      settings.javaScriptEnabled = true
+                      settings.domStorageEnabled = true
+                      settings.cacheMode = WebSettings.LOAD_DEFAULT
+                      addJavascriptInterface(QueueBridge(), "AndroidBridge")
+                      overScrollMode = WebView.OVER_SCROLL_NEVER
+                  }
+                  setContentView(web)
+                  web.loadUrl("file:///android_asset/index.html")
               }
           }
           EOF
@@ -1210,7 +1232,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: svitlo-poltava-4-3
+          name: svitlo-poltava-5-0
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
@@ -1218,6 +1240,6 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.3
-          name: Svitlo Poltava 4.3
+          tag_name: v5.0
+          name: Svitlo Poltava 5.0
           files: app/build/outputs/apk/debug/app-debug.apk

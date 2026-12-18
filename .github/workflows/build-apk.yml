@@ -1,10 +1,12 @@
 
-name: Build Svitlo Poltava 3.3
+name: Build Svitlo Poltava 3.4
 
 on:
   workflow_dispatch:
   push:
     branches: [ "main" ]
+    paths-ignore:
+      - "app/src/main/assets/schedule.json"
 
 permissions:
   contents: read
@@ -74,8 +76,8 @@ jobs:
                   applicationId 'ua.svitlopoltava.widget'
                   minSdk 26
                   targetSdk 28
-                  versionCode 5
-                  versionName '3.3'
+                  versionCode 6
+                  versionName '3.4'
               }
           }
           dependencies {
@@ -928,6 +930,6 @@ package ua.svitlopoltava.widget;
 
       - uses: actions/upload-artifact@v4
         with:
-          name: svitlo-poltava-3-3
+          name: svitlo-poltava-3-4
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14

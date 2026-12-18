@@ -71,10 +71,10 @@ jobs:
               compileSdk 35
               defaultConfig {
                   applicationId 'ua.svitlopoltava.widget'
-                  minSdk 23
+                  minSdk 26
                   targetSdk 28
-                  versionCode 2
-                  versionName '2.0'
+                  versionCode 3
+                  versionName '3.0'
               }
           }
           EOF
@@ -509,6 +509,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: svitlo-poltava-2
+          name: svitlo-poltava-3
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14

@@ -820,7 +820,6 @@ jobs:
               }
           }
           EOF
-          EOF
 
           cat > app/src/main/res/layout/widget_light.xml <<'EOF'
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"

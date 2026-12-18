@@ -31,6 +31,7 @@ jobs:
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/xml
+          mkdir -p app/src/main/res/drawable
 
           cat > settings.gradle <<'EOF'
           pluginManagement {
@@ -86,6 +87,8 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">\n              <uses-permission android:name="android.permission.INTERNET"/>
               <application
                   android:allowBackup="true"
+                  android:icon="@drawable/ic_launcher"
+                  android:roundIcon="@drawable/ic_launcher"
                   android:label="Світло Полтава"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar">
                   <activity
@@ -201,6 +204,9 @@ jobs:
             padding:5px 0 0;text-shadow:0 0 14px #ff963866;
           }
           .header{padding:18px 0 20px}
+          .mascot-wrap{width:100%;max-width:390px;height:150px;margin:0 auto 14px;overflow:hidden;border-radius:18px;border:1px solid #8b593d;box-shadow:0 0 24px #ff923c33;background:#171525}
+          .mascot{display:block;width:100%;height:100%;object-fit:cover}
+          .header h1{margin-top:8px}
           .header h1{font-size:29px;letter-spacing:1px;color:#fff;text-shadow:0 0 18px #ff9d4266}
           .header p{color:#a8b2c7;letter-spacing:1.5px;text-transform:uppercase;font-size:12px}
           .tabs,.switch{gap:9px}
@@ -243,6 +249,7 @@ jobs:
           </head>
           <body>
           <div class="header">
+            <div class="mascot-wrap"><img class="mascot" src="cat-mascot.svg" alt="Кіт-маскот Світло Полтава"></div>
             <h1>⚡ СВІТЛО ПОЛТАВА</h1>
             <p>Полтавська область · Черга 1.1</p>
           </div>
@@ -651,6 +658,13 @@ jobs:
               android:padding="15dp"
               android:elevation="4dp"
               android:background="#111725">
+              <ImageView
+                  android:layout_width="44dp"
+                  android:layout_height="44dp"
+                  android:src="@drawable/ic_launcher"
+                  android:contentDescription="Маскот Світло Полтава"
+                  android:layout_gravity="center_horizontal"
+                  android:layout_marginBottom="6dp"/>
               <TextView
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
@@ -712,6 +726,52 @@ jobs:
               android:initialLayout="@layout/widget_light"
               android:resizeMode="horizontal|vertical"
               android:widgetCategory="home_screen"/>
+          EOF
+
+
+          cat > app/src/main/res/drawable/ic_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#151321" android:pathData="M12,0h84a12,12 0,0 1,12 12v84a12,12 0,0 1,-12 12h-84a12,12 0,0 1,-12 -12v-84a12,12 0,0 1,12 -12z"/>
+              <path android:fillColor="#FFAA38" android:pathData="M73,5L35,55h22L43,103 87,45H65z"/>
+              <path android:fillColor="#F4EEE8" android:pathData="M22,44L27,15 48,32Q55,29 62,32L82,15 87,45Q94,57 85,73Q76,91 54,91Q32,91 23,73Q15,58 22,44z"/>
+              <path android:fillColor="#171725" android:pathData="M34,53a5,7 0,1 0,10 0a5,7 0,1 0,-10 0M64,53a5,7 0,1 0,10 0a5,7 0,1 0,-10 0"/>
+              <path android:fillColor="#E87968" android:pathData="M50,65Q54,61 58,65L54,70z"/>
+              <path android:fillColor="#171725" android:pathData="M52,70h4v5h-4z"/>
+              <path android:fillColor="#FFB65B" android:pathData="M17,93h74v4h-74z"/>
+          </vector>
+          EOF
+
+          cat > app/src/main/assets/cat-mascot.svg <<'EOF'
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340">
+            <defs>
+              <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#242044"/><stop offset=".58" stop-color="#a43e55"/><stop offset="1" stop-color="#ff9b3f"/></linearGradient>
+              <linearGradient id="fur" x2="1" y2="1"><stop stop-color="#f4eee8"/><stop offset=".5" stop-color="#aab0c1"/><stop offset="1" stop-color="#42495d"/></linearGradient>
+              <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff08a"/><stop offset="1" stop-color="#ff8c22"/></linearGradient>
+              <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <rect width="900" height="340" fill="url(#sky)"/>
+            <path d="M0 230L70 170 130 220 205 155 270 225 350 165 430 230 510 160 600 225 680 155 760 225 830 165 900 220V340H0Z" fill="#15192b"/>
+            <path d="M0 300Q220 270 450 300T900 300V340H0Z" fill="#101827"/>
+            <g fill="#f6bd71" opacity=".8"><path d="M95 185h52v115H95zM110 145h22v40h-22zM101 137h40v8h-40z"/><path d="M760 190h42v110h-42zM773 150h16v40h-16z"/></g>
+            <path d="M430 15L365 128h52l-30 94 104-135h-57l34-72z" fill="url(#gold)" stroke="#fff0a0" stroke-width="5" filter="url(#glow)"/>
+            <g transform="translate(230 10)">
+              <path d="M55 105L70 5 145 63Q185 45 225 63L300 5 318 112Q355 170 320 230Q282 286 185 286Q88 286 48 230Q12 170 55 105Z" fill="url(#fur)" stroke="#25283a" stroke-width="10"/>
+              <path d="M83 111L94 38 147 82Q185 67 222 82L277 38 289 111Q314 157 284 211Q252 252 185 252Q118 252 86 211Q58 157 83 111Z" fill="#d8d7d8"/>
+              <path d="M105 145Q139 121 165 148M205 148Q232 121 265 145" fill="none" stroke="#171b2a" stroke-width="13" stroke-linecap="round"/>
+              <path d="M126 155l27 3M217 158l27 -3" stroke="#f6b65e" stroke-width="7" stroke-linecap="round"/>
+              <path d="M170 190Q185 177 200 190L185 205Z" fill="#d97f83"/>
+              <path d="M185 205v17m0 0q-18 15 -29 -2m29 2q18 15 29 -2" fill="none" stroke="#343747" stroke-width="6" stroke-linecap="round"/>
+              <path d="M105 194L35 184M105 211L29 218M265 194L335 184M265 211L341 218" stroke="#f1e4d6" stroke-width="4" stroke-linecap="round"/>
+              <path d="M66 262Q185 220 304 262L350 330H20Z" fill="#171c2d" stroke="#e17b44" stroke-width="5"/>
+              <path d="M185 270l-17 27h19l-8 27 31-39h-19l9-15z" fill="#ffad43" filter="url(#glow)"/>
+              <path d="M115 126h140" stroke="#111827" stroke-width="20" opacity=".8"/>
+              <rect x="95" y="113" width="180" height="53" rx="20" fill="#111827" stroke="#f7a45a" stroke-width="5"/>
+              <path d="M116 138h138" stroke="#f9d5a2" stroke-width="4" opacity=".8"/>
+            </g>
+            <text x="450" y="326" fill="#fff1d5" font-family="Arial,sans-serif" font-size="22" font-weight="900" text-anchor="middle" letter-spacing="5">POLTAVA POWER CONTROL</text>
+          </svg>
           EOF
 
       - name: Build APK

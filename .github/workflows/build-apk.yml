@@ -217,26 +217,44 @@ jobs:
           </div>
 
           <div class="card">
-            <h2>Налаштування графіка</h2>
-            <p class="muted">Тимчасове ручне введення інтервалів</p>
-            <div class="editor">
-              <label>Початок вимкнення</label>
-              <input id="start" type="time">
-              <label>Кінець вимкнення</label>
-              <input id="end" type="time">
-              <button class="save" onclick="save()">ЗБЕРЕГТИ</button>
-            </div>
+            <h2>Автоматичне оновлення</h2>
+            <p class="muted" id="feedStatus">Завантажуємо підтверджений графік…</p>
+            <p class="muted" id="feedSource">Черга 1.1 · Полтава</p>
+            <button class="save" onclick="loadSchedule()">ОНОВИТИ ЗАРАЗ</button>
           </div>
 
-          <div class="notice">
-            ⚠️ Автоматичне отримання офіційного графіка ще не підключено. Поки що дані потрібно вводити вручну. Не вважайте порожній графік підтвердженням наявності світла.
+          <div class="notice" id="notice">
+            Дані надходять автоматично з публічного графіка. Оголошення Полтаваобленерго перевіряється окремо. За відсутності свіжих даних графік не вважається підтвердженим.
           </div>
 
-          <p class="muted">СВІТЛО ПОЛТАВА · Версія 2.0</p>
+          <p class="muted">СВІТЛО ПОЛТАВА · Версія 3.1</p>
 
           <script>
           let selectedDay=0, selectedMode=0;
           let schedules=[[],[]];
+          const FEED='https://raw.githubusercontent.com/Sergiys23/svitlo-poltava/main/app/src/main/assets/schedule.json';
+          async function loadSchedule(){
+            const status=document.getElementById('feedStatus');
+            status.textContent='Оновлюємо графік…';
+            try{
+              const response=await fetch(FEED+'?t='+Date.now(),{cache:'no-store'});
+              if(!response.ok)throw new Error('HTTP '+response.status);
+              const data=await response.json();
+              const kyivDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+              if(!data.confirmed||data.queue!=='1.1'||data.date!==kyivDate)throw new Error('Немає актуального підтвердженого графіка');
+              schedules[0]=Array.isArray(data.outages)?data.outages:[];
+              schedules[1]=Array.isArray(data.tomorrowOutages)?data.tomorrowOutages:[];
+              const stamp=data.fetchedAt?new Date(data.fetchedAt).toLocaleString('uk-UA'):'час невідомий';
+              status.textContent='Графік оновлено: '+stamp;
+              document.getElementById('feedSource').textContent='Джерело: '+(data.sourceType||'публічний графік')+(data.officialNoticeSeen?' · оголошення ПОЕ знайдено':' · перевірка Telegram не підтверджена');
+              document.getElementById('notice').textContent='Графік для черги 1.1 отримано автоматично. Telegram Полтаваобленерго використовується як додаткова перевірка регіонального оголошення. Аварійні відключення можуть не відображатися в погодинному графіку.';
+              draw();
+            }catch(e){
+              status.textContent='Немає актуальних даних: '+e.message;
+              document.getElementById('notice').textContent='Не вважай порожній або застарілий графік підтвердженням наявності світла. Перевір офіційний канал Полтаваобленерго.';
+              schedules=[[],[]];draw();
+            }
+          }
 
           function day(n){
             selectedDay=n;
@@ -252,18 +270,6 @@ jobs:
             document.getElementById('scale').style.display=n===0?'flex':'none';
             document.getElementById('spiral').style.display=n===1?'block':'none';
             draw();
-          }
-
-          function save(){
-            let a=document.getElementById('start').value;
-            let b=document.getElementById('end').value;
-            if(!a||!b){alert('Введи обидва значення часу');return}
-            let x=a.split(':').map(Number),y=b.split(':').map(Number);
-            let start=x[0]*60+x[1],end=y[0]*60+y[1];
-            if(start===end){alert('Час початку та кінця не може збігатися');return}
-            schedules[selectedDay]=[{start:start,end:end}];
-            draw();
-            alert('Інтервал збережено');
           }
 
           function draw(){
@@ -328,7 +334,7 @@ jobs:
             let d=new Date();
             document.getElementById('clock').textContent='Зараз '+d.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
           }
-          tick();setInterval(tick,30000);draw();
+          tick();setInterval(tick,30000);draw();loadSchedule();setInterval(loadSchedule,5*60*1000);
           </script>
           </body>
           </html>

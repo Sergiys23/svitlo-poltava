@@ -1,5 +1,5 @@
 
-name: Build Svitlo Poltava 4.0
+name: Build Svitlo Poltava 4.1
 
 on:
   pull_request:
@@ -78,8 +78,8 @@ jobs:
                   applicationId 'ua.svitlopoltava.widget'
                   minSdk 26
                   targetSdk 28
-                  versionCode 7
-                  versionName '4.0'
+                  versionCode 8
+                  versionName '4.1'
               }
           }
           dependencies {
@@ -330,7 +330,7 @@ jobs:
             Дані надходять автоматично з публічного графіка. Оголошення Полтаваобленерго перевіряється окремо. За відсутності свіжих даних графік не вважається підтвердженим.
           </div>
 
-          <p class="muted">СВІТЛО ПОЛТАВА · Версія 3.1</p>
+          <p class="muted">СВІТЛО ПОЛТАВА · Версія 4.1</p>
 
           <script>
           let selectedDay=0, selectedMode=0, selectedQueue='1.1';

@@ -1,12 +1,12 @@
 
-name: Build Svitlo Poltava 4.3
+name: Build Svitlo Poltava 5.2
 
 on:
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/multilang-5.0" ]
     paths-ignore:
       - "app/src/main/assets/schedule.json"
 
@@ -32,6 +32,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p app/src/main/java/ua/svitlopoltava/widget
+          mkdir -p app/src/main/kotlin/ua/svitlopoltava/widget
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/xml
@@ -59,6 +60,7 @@ jobs:
           cat > build.gradle <<'EOF'
           plugins {
               id 'com.android.application' version '8.7.3' apply false
+              id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
           }
           EOF
 
@@ -70,6 +72,7 @@ jobs:
           cat > app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
           }
           android {
               namespace 'ua.svitlopoltava.widget'
@@ -78,8 +81,15 @@ jobs:
                   applicationId 'ua.svitlopoltava.widget'
                   minSdk 26
                   targetSdk 28
-                  versionCode 10
-                  versionName '4.3'
+                  versionCode 13
+                  versionName '5.2'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
               }
           }
           dependencies {
@@ -242,46 +252,61 @@ jobs:
           }
           EOF
 
-          cat > app/src/main/java/ua/svitlopoltava/widget/MainActivity.java <<'EOF'
-          package ua.svitlopoltava.widget;
+          cat > app/src/main/kotlin/ua/svitlopoltava/widget/MainActivity.kt <<'EOF'
+          package ua.svitlopoltava.widget
 
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.WebView;
-          import android.webkit.WebSettings;
-          import android.view.ViewGroup;
+          import android.app.Activity
+          import android.os.Bundle
+          import android.webkit.JavascriptInterface
+          import android.webkit.WebSettings
+          import android.webkit.WebView
+          import android.view.ViewGroup
 
-          public class MainActivity extends Activity {
-              private static final String PREFS = "svitlo_settings";
-              private static final String QUEUE_KEY = "selected_queue";
-              public class QueueBridge {
-                  @JavascriptInterface public void checkUpdates() {
-                      runOnUiThread(() -> UpdateManager.check(MainActivity.this, true));
+          class MainActivity : Activity() {
+              private companion object {
+                  const val PREFS = "svitlo_settings"
+                  const val QUEUE_KEY = "selected_queue"
+              }
+
+              inner class QueueBridge {
+                  @JavascriptInterface
+                  fun checkUpdates() {
+                      runOnUiThread { UpdateManager.check(this@MainActivity, true) }
                   }
-                  @JavascriptInterface public String getQueue() {
-                      return getSharedPreferences(PREFS, MODE_PRIVATE).getString(QUEUE_KEY, "1.1");
-                  }
-                  @JavascriptInterface public void setQueue(String queue) {
-                      if (!queue.matches("[1-6]\\.[12]")) return;
-                      getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(QUEUE_KEY, queue).apply();
-                      LightWidget.enqueueRefresh(MainActivity.this);
+
+                  @JavascriptInterface
+                  fun getVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "5.2"
+
+                  @JavascriptInterface
+                  fun getQueue(): String =
+                      getSharedPreferences(PREFS, MODE_PRIVATE).getString(QUEUE_KEY, "1.1") ?: "1.1"
+
+                  @JavascriptInterface
+                  fun setQueue(queue: String) {
+                      if (!queue.matches(Regex("[1-6]\\.[12]"))) return
+                      getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(QUEUE_KEY, queue).apply()
+                      LightWidget.enqueueRefresh(this@MainActivity)
                   }
               }
-              @Override public void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  LightWidget.enqueueRefresh(this);
-                  UpdateManager.check(this, false);
-                  WebView web = new WebView(this);
-                  web.setLayoutParams(new ViewGroup.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                  WebSettings settings = web.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  web.addJavascriptInterface(new QueueBridge(), "AndroidBridge");
-                  web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
-                  setContentView(web);
-                  web.loadUrl("file:///android_asset/index.html");
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  LightWidget.enqueueRefresh(this)
+                  UpdateManager.check(this, false)
+
+                  val web = WebView(this).apply {
+                      layoutParams = ViewGroup.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.MATCH_PARENT
+                      )
+                      settings.javaScriptEnabled = true
+                      settings.domStorageEnabled = true
+                      settings.cacheMode = WebSettings.LOAD_DEFAULT
+                      addJavascriptInterface(QueueBridge(), "AndroidBridge")
+                      overScrollMode = WebView.OVER_SCROLL_NEVER
+                  }
+                  setContentView(web)
+                  web.loadUrl("file:///android_asset/index.html")
               }
           }
           EOF
@@ -467,12 +492,13 @@ jobs:
             Дані надходять автоматично з публічного графіка. Оголошення Полтаваобленерго перевіряється окремо. За відсутності свіжих даних графік не вважається підтвердженим.
           </div>
 
-          <p class="muted">СВІТЛО ПОЛТАВА · Версія 4.2</p>
+          <p class="muted" id="appVersion">СВІТЛО ПОЛТАВА · Версія 5.1</p>
 
           <script>
           let selectedDay=0, selectedMode=0, selectedQueue='1.1';
           let schedules=[[],[]], queueFeeds={};
           const FEED='https://raw.githubusercontent.com/Sergiys23/svitlo-poltava/main/app/src/main/assets/schedule.json';
+          try{document.getElementById('appVersion').textContent='СВІТЛО ПОЛТАВА · Версія '+AndroidBridge.getVersion();}catch(e){}
           try{selectedQueue=AndroidBridge.getQueue()||localStorage.getItem('svitlo_selected_queue')||'1.1';}catch(e){selectedQueue=localStorage.getItem('svitlo_selected_queue')||'1.1';}
           if(!/^[1-6]\.[12]$/.test(selectedQueue))selectedQueue='1.1';
           document.getElementById('queueSelect').value=selectedQueue;
@@ -497,14 +523,17 @@ jobs:
           function showSchedule(data, stale){
             const parsed=validateFeed(data);
             const fetched=data.fetchedAt?new Date(data.fetchedAt).getTime():0;
-            if(!stale && Date.now()-fetched>60*60*1000) throw new Error('Дані старші за 60 хвилин');
+            const age=Date.now()-fetched;
+            if(!fetched || age < -5*60*1000) throw new Error('Некоректний час оновлення графіка');
+            if(age>3*60*60*1000) throw new Error('Дані старші за 3 години');
+            const isStale=stale || age>60*60*1000;
             schedules[0]=parsed.today;
             schedules[1]=parsed.tomorrow;
             const stamp=data.fetchedAt?new Date(data.fetchedAt).toLocaleString('uk-UA'):'час невідомий';
-            document.getElementById('feedStatus').textContent=(stale?'ОСТАННІ ДОСТУПНІ ДАНІ · ':'Графік оновлено: ')+stamp;
+            document.getElementById('feedStatus').textContent=(isStale?'ЗАСТАРІЛІ ДАНІ · ':'Графік оновлено: ')+stamp;
             document.getElementById('feedSource').textContent='Черга '+selectedQueue+' · '+(data.sourceType||'публічний графік')+' · Telegram ПОЕ: '+(data.officialNoticeSeen?'оголошення знайдено':'без підтвердження');
             document.getElementById('tomorrow').textContent=parsed.tomorrow.length?'Завтра':'Завтра · ще немає графіка';
-            document.getElementById('notice').textContent=stale
+            document.getElementById('notice').textContent=isStale
               ? 'Показано останній збережений графік. Він може бути застарілим. Перевір офіційні повідомлення перед тим, як планувати важливі справи.'
               : 'Години взято з публічного агрегатора; Telegram Полтаваобленерго використовується як додаткова перевірка регіонального оголошення. Аварійні відключення можуть відрізнятися від ГПВ.';
             draw();
@@ -739,7 +768,7 @@ jobs:
                   for (int id : ids) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
                       String queue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE).getString("selected_queue", "1.1");
-                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + queue + " · НАТИСНИ, ЩОБ ЗМІНИТИ");
+                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + queue);
                       Intent cycle = new Intent(context, LightWidget.class).setAction(ACTION_CYCLE_QUEUE);
                       PendingIntent cyclePending = PendingIntent.getBroadcast(context, 2201, cycle,
                           PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -858,6 +887,13 @@ jobs:
                           !now.toLocalDate().toString().equals(data.optString("date"))) {
                           throw new IllegalStateException("Графік не підтверджено на сьогодні");
                       }
+                      long fetchedAt;
+                      try { fetchedAt = java.time.OffsetDateTime.parse(data.optString("fetchedAt")).toInstant().toEpochMilli(); }
+                      catch (Exception ignored) { throw new IllegalStateException("Невідомий час оновлення графіка"); }
+                      long ageMillis = System.currentTimeMillis() - fetchedAt;
+                      if (ageMillis < -5 * 60 * 1000L || ageMillis > 3 * 60 * 60 * 1000L) {
+                          throw new IllegalStateException("Графік застарів або має некоректний час оновлення");
+                      }
                       String selectedQueue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE)
                           .getString("selected_queue", "1.1");
                       JSONObject queueMap = data.optJSONObject("queues");
@@ -885,6 +921,9 @@ jobs:
                       if (cached != null) {
                           try {
                               JSONObject previous = new JSONObject(cached);
+                              long cachedAt = java.time.OffsetDateTime.parse(previous.optString("fetchedAt")).toInstant().toEpochMilli();
+                              long cachedAge = System.currentTimeMillis() - cachedAt;
+                              if (cachedAge < -5 * 60 * 1000L || cachedAge > 3 * 60 * 60 * 1000L) throw new IllegalStateException("Кеш графіка старший за 3 години");
                               String today = ZonedDateTime.now(ZONE).toLocalDate().toString();
                               String selectedQueue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE)
                                   .getString("selected_queue", "1.1");
@@ -922,7 +961,7 @@ jobs:
                   for (int id : ids) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
                       String queue = context.getSharedPreferences("svitlo_settings", Context.MODE_PRIVATE).getString("selected_queue", "1.1");
-                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + queue + " · НАТИСНИ, ЩОБ ЗМІНИТИ");
+                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + queue);
                       Intent cycle = new Intent(context, LightWidget.class).setAction(LightWidget.ACTION_CYCLE_QUEUE);
                       PendingIntent cyclePending = PendingIntent.getBroadcast(context, 2201, cycle,
                           PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -1003,13 +1042,13 @@ jobs:
 
                   String status = stale
                       ? (off ? "СТАРИЙ ГРАФІК · ВІДКЛЮЧЕННЯ" : "СТАРИЙ ГРАФІК · Є СВІТЛО ЗА ПЛАНОМ")
-                      : (off ? "🔴 НЕМАЄ СВІТЛА" : "🟢 Є СВІТЛО ЗА ГРАФІКОМ");
+                      : (off ? "🔴 НЕМАЄ СВІТЛА" : "🟢 Є СВІТЛО");
                   String nextText;
                   long remainingSeconds = 0;
                   if (transitionMinute < 0) {
                       nextText = "Сьогодні більше немає перемикань за графіком";
                   } else {
-                      nextText = (off ? "Увімкнення о " : "Вимкнення о ") + time(transitionMinute);
+                      nextText = (off ? "ВКЛЮЧЕННЯ\n" : "ВІДКЛЮЧЕННЯ\n") + time(transitionMinute);
                       remainingSeconds = (long)(transitionMinute - minute) * 60L - second;
                       if (remainingSeconds <= 0) remainingSeconds += 86400L;
                   }
@@ -1024,7 +1063,7 @@ jobs:
                   int[] ids = manager.getAppWidgetIds(new ComponentName(context, LightWidget.class));
                   for (int id : ids) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
-                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + selectedQueue + " · НАТИСНИ, ЩОБ ЗМІНИТИ");
+                      views.setTextViewText(R.id.widget_queue, "ЧЕРГА " + selectedQueue);
                       Intent cycle = new Intent(context, LightWidget.class).setAction(LightWidget.ACTION_CYCLE_QUEUE);
                       PendingIntent cyclePending = PendingIntent.getBroadcast(context, 2201, cycle,
                           PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -1066,10 +1105,10 @@ jobs:
               android:id="@+id/widget_root"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:minHeight="70dp"
+              android:minHeight="112dp"
               android:orientation="vertical"
               android:gravity="center"
-              android:padding="5dp"
+              android:padding="8dp"
               android:background="#111725">
               <TextView
                   android:id="@+id/widget_queue"
@@ -1077,7 +1116,7 @@ jobs:
                   android:layout_height="wrap_content"
                   android:text="ЧЕРГА 1.1"
                   android:textColor="#FFB267"
-                  android:textSize="9sp"
+                  android:textSize="14sp"
                   android:gravity="center"
                   android:textStyle="bold"
                   android:maxLines="1"
@@ -1088,7 +1127,7 @@ jobs:
                   android:layout_height="wrap_content"
                   android:text="СТАН СВІТЛА"
                   android:textColor="#F7F4EF"
-                  android:textSize="10sp"
+                  android:textSize="16sp"
                   android:gravity="center"
                   android:textStyle="bold"
                   android:paddingTop="2dp"
@@ -1100,7 +1139,7 @@ jobs:
                   android:layout_height="wrap_content"
                   android:text="Очікуємо графік"
                   android:textColor="#29DCC8"
-                  android:textSize="9sp"
+                  android:textSize="13sp"
                   android:gravity="center"
                   android:paddingTop="2dp"
                   android:maxLines="1"
@@ -1113,9 +1152,9 @@ jobs:
                   android:format="%s"
                   android:gravity="center"
                   android:textColor="#FFB267"
-                  android:textSize="17sp"
+                  android:textSize="24sp"
                   android:textStyle="bold"
-                  android:paddingTop="1dp"/>
+                  android:paddingTop="2dp"/>
               <TextView
                   android:id="@+id/widget_outage"
                   android:layout_width="0dp"
@@ -1132,11 +1171,11 @@ jobs:
           cat > app/src/main/res/xml/light_widget_info.xml <<'EOF'
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
               android:minWidth="70dp"
-              android:minHeight="70dp"
+              android:minHeight="110dp"
               android:minResizeWidth="70dp"
-              android:minResizeHeight="70dp"
+              android:minResizeHeight="100dp"
               android:targetCellWidth="1"
-              android:targetCellHeight="1"
+              android:targetCellHeight="2"
               android:updatePeriodMillis="0"
               android:initialLayout="@layout/widget_light"
               android:resizeMode="horizontal|vertical"
@@ -1210,14 +1249,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: svitlo-poltava-4-3
+          name: svitlo-poltava-5-2
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
       - name: Publish update release
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.3
-          name: Svitlo Poltava 4.3
+          tag_name: v5.2
+          name: Svitlo Poltava 5.2
           files: app/build/outputs/apk/debug/app-debug.apk

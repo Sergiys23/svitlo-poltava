@@ -49,6 +49,9 @@ def parse_intervals(text):
     result, seen = [], set()
     for sh, sm, eh, em in matches:
         start, end = int(sh) * 60 + int(sm), int(eh) * 60 + int(em)
+        # Treat an interval ending at midnight as ending at the end of this day.
+        if end == 0 and start > 0:
+            end = 1440
         if start != end and (start, end) not in seen:
             seen.add((start, end))
             result.append({"start": start, "end": end})

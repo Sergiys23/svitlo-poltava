@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - name: Fetch and validate queue 1.1 schedule
+      - name: Fetch and validate all available Poltava subqueue schedules
         run: python scripts/update_schedule.py
       - name: Commit changed schedule
         run: |
@@ -31,5 +31,5 @@ jobs:
             echo "Schedule unchanged"
             exit 0
           fi
-          git commit -m "chore: update queue 1.1 electricity schedule"
+          git commit -m "chore: update all Poltava electricity queues"
           git push

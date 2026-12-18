@@ -11,6 +11,7 @@ import re
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 URL = "https://alerts.energy/poltavska-oblast/poltavaoblenergo/1.1"
 OUT = Path("app/src/main/assets/schedule.json")
@@ -62,7 +63,7 @@ def main():
         if key not in seen:
             seen.add(key)
             unique.append(item)
-    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=2))).date().isoformat()
+    today = dt.datetime.now(ZoneInfo("Europe/Kyiv")).date().isoformat()
     payload = {
         "schemaVersion": 1,
         "region": "Полтава",

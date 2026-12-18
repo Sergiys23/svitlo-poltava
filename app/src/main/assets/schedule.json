@@ -1,14 +1,239 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "region": "Полтава",
-  "queue": "1.1",
   "date": "2026-12-18",
   "source": "https://energy.ks.ua/grafik/poltava_obl/",
   "sourceType": "public-queue-schedule-mirror",
   "officialSource": "https://t.me/s/poltavaOE",
   "officialNoticeSeen": true,
-  "fetchedAt": "2026-12-18T18:52:25.165109+02:00",
+  "fetchedAt": "2026-12-18T19:53:30.798570+02:00",
   "confirmed": true,
+  "queues": {
+    "1.1": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 0,
+          "end": 60
+        },
+        {
+          "start": 360,
+          "end": 480
+        },
+        {
+          "start": 720,
+          "end": 930
+        },
+        {
+          "start": 1080,
+          "end": 1200
+        }
+      ]
+    },
+    "1.2": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 0,
+          "end": 90
+        },
+        {
+          "start": 390,
+          "end": 510
+        },
+        {
+          "start": 570,
+          "end": 600
+        },
+        {
+          "start": 750,
+          "end": 930
+        },
+        {
+          "start": 1110,
+          "end": 1230
+        }
+      ]
+    },
+    "2.1": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 0,
+          "end": 180
+        },
+        {
+          "start": 420,
+          "end": 630
+        },
+        {
+          "start": 780,
+          "end": 960
+        },
+        {
+          "start": 1140,
+          "end": 1260
+        }
+      ]
+    },
+    "2.2": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 30,
+          "end": 210
+        },
+        {
+          "start": 450,
+          "end": 660
+        },
+        {
+          "start": 810,
+          "end": 990
+        },
+        {
+          "start": 1170,
+          "end": 1290
+        }
+      ]
+    },
+    "3.1": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 60,
+          "end": 210
+        },
+        {
+          "start": 480,
+          "end": 660
+        },
+        {
+          "start": 840,
+          "end": 1020
+        },
+        {
+          "start": 1200,
+          "end": 1320
+        }
+      ]
+    },
+    "3.2": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 90,
+          "end": 210
+        },
+        {
+          "start": 510,
+          "end": 690
+        },
+        {
+          "start": 870,
+          "end": 1080
+        },
+        {
+          "start": 1230,
+          "end": 1350
+        }
+      ]
+    },
+    "4.1": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 180,
+          "end": 240
+        },
+        {
+          "start": 540,
+          "end": 720
+        },
+        {
+          "start": 900,
+          "end": 1080
+        },
+        {
+          "start": 1260,
+          "end": 1380
+        }
+      ]
+    },
+    "4.2": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 210,
+          "end": 240
+        },
+        {
+          "start": 570,
+          "end": 750
+        },
+        {
+          "start": 930,
+          "end": 1110
+        },
+        {
+          "start": 1290,
+          "end": 1410
+        }
+      ]
+    },
+    "5.1": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 600,
+          "end": 780
+        },
+        {
+          "start": 960,
+          "end": 1140
+        }
+      ]
+    },
+    "5.2": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 360,
+          "end": 390
+        },
+        {
+          "start": 630,
+          "end": 810
+        },
+        {
+          "start": 990,
+          "end": 1140
+        }
+      ]
+    },
+    "6.1": {
+      "confirmed": true,
+      "outages": [
+        {
+          "start": 330,
+          "end": 420
+        },
+        {
+          "start": 660,
+          "end": 870
+        },
+        {
+          "start": 1020,
+          "end": 1140
+        }
+      ]
+    },
+    "6.2": {
+      "confirmed": false,
+      "outages": []
+    }
+  },
+  "queue": "1.1",
   "outages": [
     {
       "start": 0,
@@ -24,7 +249,7 @@
     },
     {
       "start": 1080,
-      "end": 1260
+      "end": 1200
     }
   ]
 }

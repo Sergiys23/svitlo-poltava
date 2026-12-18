@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch public queue 1.1 outage intervals for Poltava.
-
-The official Poltavaoblenergo Telegram channel is checked for the daily regional
-GVP notice. Per-subqueue times are read from a public schedule mirror because
-the public channel usually announces regional queue counts, not each subqueue.
-No address, personal account, or Telegram login is used.
-"""
+"""Fetch daily Poltava outage schedules for all subqueues 1.1–6.2."""
 import datetime as dt
 import html
 import json
@@ -17,12 +11,9 @@ from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Kyiv")
 OFFICIAL_TELEGRAM_URL = "https://t.me/s/poltavaOE"
-SOURCES = [
-    ("https://energy.ks.ua/grafik/poltava_obl/", "energy.ks.ua"),
-    (None, "gpv-ua.com"),
-    ("https://alerts.energy/poltavska-oblast/poltavaoblenergo/1.1", "alerts.energy"),
-]
+ENERGY_URL = "https://energy.ks.ua/grafik/poltava_obl/"
 OUT = Path("app/src/main/assets/schedule.json")
+QUEUES = [f"{group}.{sub}" for group in range(1, 7) for sub in (1, 2)]
 
 class TextExtractor(HTMLParser):
     def __init__(self):
@@ -58,94 +49,37 @@ def parse_intervals(text):
     result, seen = [], set()
     for sh, sm, eh, em in matches:
         start, end = int(sh) * 60 + int(sm), int(eh) * 60 + int(em)
-        if start == end:
-            continue
-        if (start, end) not in seen:
+        if start != end and (start, end) not in seen:
             seen.add((start, end))
             result.append({"start": start, "end": end})
-    return result
+    return sorted(result, key=lambda p: p["start"])
 
 def date_is_present(text, day):
-    variants = {day.strftime("%d.%m.%Y"), day.strftime("%d.%m.%y")}
-    return any(v in text for v in variants)
+    return any(v in text for v in (day.strftime("%d.%m.%Y"), day.strftime("%d.%m.%y")))
 
-def extract_energy_ks(text, today):
+def extract_all_queues(text, today):
     if not date_is_present(text, today):
-        raise RuntimeError("energy.ks.ua page does not show today's date")
-    m = re.search(r"(?:Група|Черга)\s*1[.,]1\s*:?\s*(.{0,700})", text, re.I)
-    if not m:
-        raise RuntimeError("Queue 1.1 not found on energy.ks.ua")
-    section = re.split(r"(?:Група|Черга)\s*[1-6][.,][12]", m.group(1), maxsplit=1, flags=re.I)[0]
-    intervals = parse_intervals(section)
-    if not intervals:
-        raise RuntimeError("No intervals found for queue 1.1 on energy.ks.ua")
-    return intervals, "https://energy.ks.ua/grafik/poltava_obl/"
-
-def extract_gpv_ua(text, today):
-    if not date_is_present(text, today):
-        raise RuntimeError("gpv-ua.com page does not show today's date")
-    m = re.search(r"(?:^|\s)1[.,]1\s+(.{0,700})", text)
-    if not m:
-        raise RuntimeError("Queue 1.1 not found on gpv-ua.com")
-    section = re.split(r"(?:^|\s)[1-6][.,][12]\s+", m.group(1), maxsplit=1)[0]
-    intervals = parse_intervals(section)
-    if not intervals:
-        raise RuntimeError("No intervals found for queue 1.1 on gpv-ua.com")
-    url = f"https://gpv-ua.com/novyny/grafik/{today.isoformat()}/poltavska-oblast"
-    return intervals, url
-
-def extract_alerts_energy(text, today):
-    if not re.search(r"черга\s*1[.,]1|1[.,]1", text, re.I):
-        raise RuntimeError("Queue 1.1 label not found on alerts.energy")
-    m = re.search(r"На сьогодні\s*[·,:-]?\s*(\d{2}\.\d{2}\.\d{2,4})", text, re.I)
-    if not m:
-        raise RuntimeError("Today's dated section not found on alerts.energy")
-    parsed = None
-    for fmt in ("%d.%m.%Y", "%d.%m.%y"):
-        try:
-            parsed = dt.datetime.strptime(m.group(1), fmt).date()
-            break
-        except ValueError:
-            pass
-    if parsed != today:
-        raise RuntimeError("alerts.energy data is not for today")
-    section = text[m.end():m.end() + 2500]
-    changes = list(re.finditer(r"\bСтало\b", section, re.I))
-    if changes:
-        section = section[changes[-1].end():]
-    intervals = parse_intervals(section)
-    if not intervals:
-        raise RuntimeError("No intervals found on alerts.energy")
-    return intervals, "https://alerts.energy/poltavska-oblast/poltavaoblenergo/1.1"
+        raise RuntimeError("Source does not show today's date")
+    labels = list(re.finditer(r"(?:Група|Черга|Підчерга)\s*([1-6][.,][12])\s*:?\s*", text, re.I))
+    if not labels:
+        labels = list(re.finditer(r"(?<![\d.])([1-6][.,][12])\s*[:：]\s*", text))
+    found = {}
+    for i, match in enumerate(labels):
+        queue = match.group(1).replace(",", ".")
+        if queue not in QUEUES:
+            continue
+        end = labels[i + 1].start() if i + 1 < len(labels) else min(len(text), match.end() + 1800)
+        intervals = parse_intervals(text[match.end():end])
+        if intervals and len(intervals) <= 24:
+            found[queue] = intervals
+    if not found:
+        raise RuntimeError("No queue sections with valid intervals found")
+    return found
 
 def main():
     now = dt.datetime.now(TZ)
     today = now.date()
-    errors = []
-    outages = None
-    source_url = None
-
-    for url, source in SOURCES:
-        try:
-            if source == "gpv-ua.com":
-                url = f"https://gpv-ua.com/novyny/grafik/{today.isoformat()}/poltavska-oblast"
-            text = fetch_text(url)
-            if source == "energy.ks.ua":
-                outages, source_url = extract_energy_ks(text, today)
-            elif source == "gpv-ua.com":
-                outages, source_url = extract_gpv_ua(text, today)
-            else:
-                outages, source_url = extract_alerts_energy(text, today)
-            if not outages or len(outages) > 24:
-                raise RuntimeError("Unexpected number of intervals")
-            print(f"Schedule source selected: {source}")
-            break
-        except Exception as exc:
-            errors.append(f"{source}: {type(exc).__name__}: {exc}")
-
-    if not outages:
-        raise RuntimeError("All public schedule sources failed: " + " | ".join(errors))
-
+    queues = extract_all_queues(fetch_text(ENERGY_URL), today)
     official_notice_seen = False
     try:
         official_text = fetch_text(OFFICIAL_TELEGRAM_URL)
@@ -159,21 +93,22 @@ def main():
         print(f"Official Telegram cross-check unavailable: {exc}")
 
     payload = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "region": "Полтава",
-        "queue": "1.1",
         "date": today.isoformat(),
-        "source": source_url,
+        "source": ENERGY_URL,
         "sourceType": "public-queue-schedule-mirror",
         "officialSource": OFFICIAL_TELEGRAM_URL,
         "officialNoticeSeen": official_notice_seen,
         "fetchedAt": now.isoformat(),
-        "confirmed": True,
-        "outages": outages,
+        "confirmed": bool(queues),
+        "queues": {q: {"confirmed": q in queues, "outages": queues.get(q, [])} for q in QUEUES},
+        "queue": "1.1",
+        "outages": queues.get("1.1", []),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Published {len(outages)} queue 1.1 intervals for {today}; official notice seen={official_notice_seen}")
+    print(f"Published {len(queues)} of {len(QUEUES)} queues for {today}; official notice seen={official_notice_seen}")
 
 if __name__ == "__main__":
     main()

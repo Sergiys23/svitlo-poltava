@@ -36,14 +36,14 @@ def main():
         raw = response.read().decode("utf-8", "replace")
     parser = TextExtractor()
     parser.feed(raw)
-    text = re.sub(r"\\s+", " ", html.unescape(" ".join(parser.parts))).strip()
+    text = re.sub(r"\s+", " ", html.unescape(" ".join(parser.parts))).strip()
 
     # Limit extraction to the queue's schedule block, not navigation or suggestions.
     anchors = [m.start() for m in re.finditer(r"Відключення за графіком", text, re.I)]
     if not anchors:
         raise RuntimeError("Schedule heading not found; refusing to publish unverified data")
     section = text[anchors[0]:anchors[0] + 2500]
-    matches = re.findall(r"(?<!\\d)([01]\\d|2[0-3]):([0-5]\\d)\\s*[-–—]\\s*([01]\\d|2[0-3]):([0-5]\\d)(?!\\d)", section)
+    matches = re.findall(r"(?<!\d)([01]\d|2[0-3]):([0-5]\d)\s*[-–—]\s*([01]\d|2[0-3]):([0-5]\d)(?!\d)", section)
     intervals = []
     for sh, sm, eh, em in matches:
         start = int(sh) * 60 + int(sm)
@@ -75,7 +75,7 @@ def main():
         "outages": unique,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Published {len(unique)} outage intervals for {today}")
 
 if __name__ == "__main__":

@@ -73,8 +73,8 @@ jobs:
                   applicationId 'ua.svitlopoltava.widget'
                   minSdk 26
                   targetSdk 28
-                  versionCode 3
-                  versionName '3.0'
+                  versionCode 4
+                  versionName '3.2'
               }
           }
           dependencies {
@@ -177,6 +177,17 @@ jobs:
           .editor input{width:100%;padding:13px;border:1px solid #dbe3ee;border-radius:12px;margin:7px 0;font-size:16px}
           .save{width:100%;background:#2878e9;color:white;margin-top:12px}
           .muted{text-align:center;color:#8290a3;font-size:13px}
+          .countdown{background:#17233b;color:white;border-radius:20px;padding:18px;text-align:center;margin:18px 0}
+          .countdown .value{font-size:28px;font-weight:800;letter-spacing:1px;margin-top:7px;font-variant-numeric:tabular-nums}
+          .countdown .hint{font-size:13px;color:#c5d2e3}
+          .outage-list{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+          .outage-row{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;border-radius:14px;background:#eef2f7}
+          .outage-row.current{background:#fee2e2;border:1px solid #fca5a5}
+          .outage-row.upcoming{background:#fff1f2}
+          .outage-row.past{opacity:.58}
+          .outage-time{font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}
+          .outage-state{font-size:12px;color:#64748b}
+          .section-sub{color:#8290a3;font-size:13px;margin-top:-5px}
           </style>
           </head>
           <body>
@@ -203,6 +214,10 @@ jobs:
             </div>
 
             <div class="time" id="clock">Зараз</div>
+            <div class="countdown">
+              <div class="hint" id="countdownLabel">До наступного перемикання</div>
+              <div class="value" id="countdownValue">--:--:--</div>
+            </div>
             <div id="scale">
               <div style="margin:auto;color:#64748b;font-size:13px">Графік ще не завантажено</div>
             </div>
@@ -213,6 +228,11 @@ jobs:
             <div class="totals">
               <div class="total">⚡ Є світло<b id="onHours">—</b></div>
               <div class="total graytotal">◈ Немає світла<b id="offHours">—</b></div>
+            </div>
+            <h3>Години відключень</h3>
+            <p class="section-sub">Кожен запланований інтервал окремо</p>
+            <div class="outage-list" id="outageList">
+              <p class="muted">Очікуємо графік…</p>
             </div>
           </div>
 
@@ -272,6 +292,59 @@ jobs:
             draw();
           }
 
+          function fmtTime(minute){
+            const m=((minute%1440)+1440)%1440;
+            return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+          }
+          function getTransition(arr, now){
+            const minute=now.getHours()*60+now.getMinutes();
+            const second=now.getSeconds();
+            const active=arr.find(p=>p.end>p.start?(minute>=p.start&&minute<p.end):(minute>=p.start||minute<p.end));
+            let target=-1, label='';
+            if(active){
+              target=active.end;
+              label='До увімкнення світла';
+            }else{
+              const next=arr.filter(p=>p.start>minute).sort((a,b)=>a.start-b.start)[0];
+              if(next){target=next.start;label='До вимкнення світла';}
+            }
+            if(target<0)return {label:'За графіком перемикань більше немає',seconds:0,target:-1};
+            let seconds=(target-minute)*60-second;
+            if(seconds<=0)seconds+=1440*60;
+            return {label,seconds,target};
+          }
+          function updateCountdown(){
+            const arr=schedules[selectedDay];
+            const t=getTransition(arr,new Date());
+            document.getElementById('countdownLabel').textContent=t.label;
+            if(t.target<0){document.getElementById('countdownValue').textContent='—';return;}
+            const h=Math.floor(t.seconds/3600),m=Math.floor((t.seconds%3600)/60),s=t.seconds%60;
+            document.getElementById('countdownValue').textContent=[h,m,s].map(v=>String(v).padStart(2,'0')).join(':');
+          }
+          function renderOutageList(arr){
+            const root=document.getElementById('outageList');
+            root.innerHTML='';
+            if(!arr.length){
+              root.innerHTML='<p class="muted">Немає підтверджених інтервалів відключення на цей день.</p>';
+              return;
+            }
+            const now=new Date(),minute=now.getHours()*60+now.getMinutes();
+            arr.slice().sort((a,b)=>a.start-b.start).forEach((p)=>{
+              const end=p.end===1440?1440:p.end;
+              const isCurrent=p.end>p.start?(minute>=p.start&&minute<p.end):(minute>=p.start||minute<p.end);
+              const isPast=!isCurrent && (p.end>p.start?p.end<=minute:(p.start<minute&&minute<p.end));
+              const row=document.createElement('div');
+              row.className='outage-row '+(isCurrent?'current':isPast?'past':'upcoming');
+              const left=document.createElement('div');
+              left.innerHTML='<div class="outage-time">🔴 '+fmtTime(p.start)+' – '+fmtTime(p.end)+'</div><div class="outage-state">'+(isCurrent?'Відключення триває':isPast?'За графіком минуло':'Заплановане відключення')+'</div>';
+              row.appendChild(left);
+              const right=document.createElement('strong');
+              right.textContent=((p.end>p.start?p.end-p.start:1440-p.start+p.end)/60).toFixed(1)+' год';
+              row.appendChild(right);
+              root.appendChild(row);
+            });
+          }
+
           function draw(){
             let arr=schedules[selectedDay];
             let scale=document.getElementById('scale');
@@ -284,6 +357,8 @@ jobs:
             if(!arr.length){
               scale.innerHTML='<div style="margin:auto;color:#64748b;font-size:13px">Немає підтверджених даних</div>';
               drawSpiral([]);
+              renderOutageList([]);
+              updateCountdown();
               return;
             }
             let cursor=0,parts=[];
@@ -301,6 +376,8 @@ jobs:
               scale.appendChild(el);
             });
             drawSpiral(arr);
+            renderOutageList(arr);
+            updateCountdown();
           }
 
           function drawSpiral(arr){
@@ -334,7 +411,7 @@ jobs:
             let d=new Date();
             document.getElementById('clock').textContent='Зараз '+d.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
           }
-          tick();setInterval(tick,30000);draw();loadSchedule();setInterval(loadSchedule,5*60*1000);
+          tick();setInterval(tick,1000);draw();updateCountdown();setInterval(updateCountdown,1000);loadSchedule();setInterval(loadSchedule,5*60*1000);
           </script>
           </body>
           </html>
@@ -377,6 +454,7 @@ jobs:
           import android.appwidget.AppWidgetManager;
           import android.content.ComponentName;
           import android.content.Context;
+          import android.os.SystemClock;
           import android.widget.RemoteViews;
           import androidx.annotation.NonNull;
           import androidx.work.Worker;
@@ -387,21 +465,23 @@ jobs:
           import java.net.URL;
           import java.io.BufferedReader;
           import java.io.InputStreamReader;
-          import java.time.LocalTime;
+          import java.time.LocalDate;
           import java.time.ZoneId;
           import java.time.ZonedDateTime;
 
           public class ScheduleWorker extends Worker {
               private static final String FEED =
                   "https://raw.githubusercontent.com/Sergiys23/svitlo-poltava/main/app/src/main/assets/schedule.json";
+              private static final ZoneId ZONE = ZoneId.of("Europe/Kyiv");
 
               public ScheduleWorker(@NonNull Context context, @NonNull WorkerParameters params) {
                   super(context, params);
               }
 
               @NonNull @Override public Result doWork() {
+                  HttpURLConnection conn = null;
                   try {
-                      HttpURLConnection conn = (HttpURLConnection) new URL(FEED).openConnection();
+                      conn = (HttpURLConnection) new URL(FEED).openConnection();
                       conn.setConnectTimeout(12000);
                       conn.setReadTimeout(12000);
                       conn.setRequestProperty("Cache-Control", "no-cache");
@@ -411,37 +491,60 @@ jobs:
                       String line;
                       while ((line = reader.readLine()) != null) body.append(line);
                       reader.close();
-                      conn.disconnect();
 
                       JSONObject data = new JSONObject(body.toString());
+                      ZonedDateTime now = ZonedDateTime.now(ZONE);
                       if (!data.optBoolean("confirmed", false) ||
                           !"1.1".equals(data.optString("queue")) ||
-                          !ZonedDateTime.now(ZoneId.of("Europe/Kyiv")).toLocalDate().toString()
-                              .equals(data.optString("date"))) return Result.retry();
+                          !now.toLocalDate().toString().equals(data.optString("date"))) return Result.retry();
 
                       JSONArray outages = data.getJSONArray("outages");
-                      int now = LocalTime.now(ZoneId.of("Europe/Kyiv")).getHour() * 60
-                          + LocalTime.now(ZoneId.of("Europe/Kyiv")).getMinute();
+                      int minute = now.getHour() * 60 + now.getMinute();
+                      int second = now.getSecond();
                       boolean isOff = false;
                       int next = -1;
+                      int nextOutageStart = -1;
+                      int nextOutageEnd = -1;
+                      int shortest = Integer.MAX_VALUE;
+
                       for (int i = 0; i < outages.length(); i++) {
-                          JSONObject interval = outages.getJSONObject(i);
-                          int start = interval.getInt("start");
-                          int end = interval.getInt("end");
-                          boolean contains = end > start ? now >= start && now < end : now >= start || now < end;
-                          if (contains) {
+                          JSONObject p = outages.getJSONObject(i);
+                          int start = p.getInt("start");
+                          int end = p.getInt("end");
+                          boolean active = end > start ? (minute >= start && minute < end) : (minute >= start || minute < end);
+                          if (active) {
                               isOff = true;
                               next = end;
+                              nextOutageStart = start;
+                              nextOutageEnd = end;
                               break;
                           }
-                          if (start > now && (next < 0 || start < next)) next = start;
+                          int delta = start - minute;
+                          if (delta > 0 && delta < shortest) {
+                              shortest = delta;
+                              next = start;
+                              nextOutageStart = start;
+                              nextOutageEnd = end;
+                          }
                       }
-                      String status = isOff ? "🔴 Немає світла" : "🟢 Є світло за графіком";
-                      String upcoming = next < 0 ? "Наступних вимкнень немає" :
-                          (isOff ? "Увімкнення о " : "Вимкнення о ") +
-                          String.format(java.util.Locale.ROOT, "%02d:%02d", (next / 60) % 24, next % 60);
-                      String updated = "Оновлено " + ZonedDateTime.now(ZoneId.of("Europe/Kyiv"))
-                          .toLocalTime().withSecond(0).withNano(0).toString();
+
+                      String status = isOff ? "🔴 НЕМАЄ СВІТЛА" : "🟢 Є СВІТЛО ЗА ГРАФІКОМ";
+                      String nextText;
+                      long remainingSeconds = 0;
+                      if (next < 0) {
+                          nextText = "За графіком перемикань більше немає";
+                      } else {
+                          nextText = (isOff ? "Увімкнення о " : "Вимкнення о ") +
+                              String.format(java.util.Locale.ROOT, "%02d:%02d", (next / 60) % 24, next % 60);
+                          remainingSeconds = (long)(next - minute) * 60L - second;
+                          if (remainingSeconds <= 0) remainingSeconds += 86400L;
+                      }
+
+                      String nextOutage = nextOutageStart < 0 ? "Наступного відключення немає" :
+                          "Відключення: " + String.format(java.util.Locale.ROOT, "%02d:%02d–%02d:%02d",
+                              (nextOutageStart / 60) % 24, nextOutageStart % 60,
+                              (nextOutageEnd / 60) % 24, nextOutageEnd % 60);
+                      String updated = "Дані: " + now.toLocalTime().withSecond(0).withNano(0).toString();
 
                       Context context = getApplicationContext();
                       AppWidgetManager manager = AppWidgetManager.getInstance(context);
@@ -449,13 +552,23 @@ jobs:
                       for (int id : ids) {
                           RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
                           views.setTextViewText(R.id.widget_status, status);
-                          views.setTextViewText(R.id.widget_next, upcoming);
+                          views.setTextViewText(R.id.widget_next, nextText);
+                          views.setTextViewText(R.id.widget_outage, nextOutage);
                           views.setTextViewText(R.id.widget_updated, updated);
+                          if (next >= 0) {
+                              long base = SystemClock.elapsedRealtime() + remainingSeconds * 1000L;
+                              views.setChronometer(R.id.widget_timer, base, "⏳ %s", true);
+                              views.setViewVisibility(R.id.widget_timer, android.view.View.VISIBLE);
+                          } else {
+                              views.setViewVisibility(R.id.widget_timer, android.view.View.GONE);
+                          }
                           manager.updateAppWidget(id, views);
                       }
                       return Result.success();
                   } catch (Exception e) {
                       return Result.retry();
+                  } finally {
+                      if (conn != null) conn.disconnect();
                   }
               }
           }
@@ -464,7 +577,8 @@ jobs:
           cat > app/src/main/res/layout/widget_light.xml <<'EOF'
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="match_parent"
-              android:layout_height="match_parent"
+              android:layout_height="wrap_content"
+              android:minHeight="150dp"
               android:orientation="vertical"
               android:padding="14dp"
               android:background="#17233B">
@@ -483,7 +597,7 @@ jobs:
                   android:textColor="#FFFFFF"
                   android:textSize="17sp"
                   android:textStyle="bold"
-                  android:paddingTop="10dp"/>
+                  android:paddingTop="9dp"/>
               <TextView
                   android:id="@+id/widget_next"
                   android:layout_width="match_parent"
@@ -491,22 +605,40 @@ jobs:
                   android:text="Очікуємо дані"
                   android:textColor="#72C7FF"
                   android:textSize="14sp"
-                  android:paddingTop="6dp"/>
+                  android:paddingTop="5dp"/>
+              <Chronometer
+                  android:id="@+id/widget_timer"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:countDown="true"
+                  android:format="⏳ %s"
+                  android:textColor="#FFFFFF"
+                  android:textSize="23sp"
+                  android:textStyle="bold"
+                  android:paddingTop="8dp"/>
+              <TextView
+                  android:id="@+id/widget_outage"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Наступне відключення: —"
+                  android:textColor="#FFB4B4"
+                  android:textSize="13sp"
+                  android:paddingTop="5dp"/>
               <TextView
                   android:id="@+id/widget_updated"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:text="Дані ще не оновлено"
                   android:textColor="#AAB8CC"
-                  android:textSize="11sp"
-                  android:paddingTop="8dp"/>
+                  android:textSize="10sp"
+                  android:paddingTop="7dp"/>
           </LinearLayout>
           EOF
 
           cat > app/src/main/res/xml/light_widget_info.xml <<'EOF'
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
               android:minWidth="250dp"
-              android:minHeight="110dp"
+              android:minHeight="150dp"
               android:updatePeriodMillis="0"
               android:initialLayout="@layout/widget_light"
               android:resizeMode="horizontal|vertical"
@@ -518,6 +650,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: svitlo-poltava-3
+          name: svitlo-poltava-3-2
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14

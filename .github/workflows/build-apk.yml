@@ -1,4 +1,5 @@
-name: Build Світло Полтава APK
+
+name: Build Svitlo Poltava 2.0
 
 on:
   workflow_dispatch:
@@ -13,32 +14,58 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Create Android project
         shell: bash
         run: |
-          mkdir -p app/src/main/java/ua/svitlopoltava/widget app/src/main/res/layout app/src/main/res/xml
+          mkdir -p app/src/main/java/ua/svitlopoltava/widget
+          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/xml
+
           cat > settings.gradle <<'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
           rootProject.name = "SvitloPoltava"
           include(":app")
           EOF
+
           cat > build.gradle <<'EOF'
-          plugins { id 'com.android.application' version '8.7.3' apply false }
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
           EOF
+
           cat > gradle.properties <<'EOF'
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           android.useAndroidX=true
           EOF
+
           cat > app/build.gradle <<'EOF'
-          plugins { id 'com.android.application' }
+          plugins {
+              id 'com.android.application'
+          }
           android {
               namespace 'ua.svitlopoltava.widget'
               compileSdk 35
@@ -46,95 +73,329 @@ jobs:
                   applicationId 'ua.svitlopoltava.widget'
                   minSdk 23
                   targetSdk 28
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '2.0'
               }
           }
           EOF
+
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:allowBackup="true" android:label="Світло Полтава" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true">
+              <application
+                  android:allowBackup="true"
+                  android:label="Світло Полтава"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
                   </activity>
-                  <receiver android:name=".LightWidget" android:label="Світло Полтава" android:exported="true">
-                      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/light_widget_info"/>
+                  <receiver
+                      android:name=".LightWidget"
+                      android:label="Світло Полтава"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.appwidget.provider"
+                          android:resource="@xml/light_widget_info"/>
                   </receiver>
               </application>
           </manifest>
           EOF
+
           cat > app/src/main/java/ua/svitlopoltava/widget/MainActivity.java <<'EOF'
           package ua.svitlopoltava.widget;
+
           import android.app.Activity;
-          import android.appwidget.AppWidgetManager;
-          import android.content.ComponentName;
-          import android.content.SharedPreferences;
           import android.os.Bundle;
-          import android.view.Gravity;
-          import android.widget.*;
+          import android.webkit.WebView;
+          import android.webkit.WebSettings;
+          import android.view.ViewGroup;
+
           public class MainActivity extends Activity {
-              EditText offTime, onTime, note;
-              SharedPreferences prefs;
-              @Override public void onCreate(Bundle b) {
+              @Override
+              public void onCreate(Bundle b) {
                   super.onCreate(b);
-                  prefs=getSharedPreferences("schedule",MODE_PRIVATE);
-                  LinearLayout l=new LinearLayout(this); l.setOrientation(1); l.setPadding(28,36,28,24); l.setBackgroundColor(0xFF101C2A);
-                  TextView t=new TextView(this); t.setText("СВІТЛО ПОЛТАВА"); t.setTextColor(-1); t.setTextSize(24); t.setGravity(Gravity.CENTER); l.addView(t);
-                  TextView s=new TextView(this); s.setText("Черга 1.1 · Ручне введення графіка"); s.setTextColor(0xFFB7C9D8); s.setTextSize(16); s.setPadding(0,12,0,24); l.addView(s);
-                  offTime=field(l,"Наступне вимкнення (наприклад 18:00)",prefs.getString("off",""));
-                  onTime=field(l,"Наступне увімкнення (наприклад 22:00)",prefs.getString("on",""));
-                  note=field(l,"Примітка",prefs.getString("note","Графік введено вручну"));
-                  TextView w=new TextView(this); w.setText("У цій версії часи вводяться вручну. Автоматичний офіційний графік ще не підключено."); w.setTextColor(0xFFFFD180); w.setPadding(0,16,0,20); l.addView(w);
-                  Button save=new Button(this); save.setText("ЗБЕРЕГТИ ТА ОНОВИТИ ВІДЖЕТ"); l.addView(save);
-                  save.setOnClickListener(v->{prefs.edit().putString("off",offTime.getText().toString().trim()).putString("on",onTime.getText().toString().trim()).putString("note",note.getText().toString().trim()).apply(); AppWidgetManager m=AppWidgetManager.getInstance(this); m.updateAppWidget(new ComponentName(this,LightWidget.class),LightWidget.buildViews(this)); Toast.makeText(this,"Збережено",Toast.LENGTH_LONG).show();});
-                  TextView i=new TextView(this); i.setText("Додати віджет: затисни порожнє місце на головному екрані → Віджети → Світло Полтава."); i.setTextColor(0xFFB7C9D8); i.setPadding(0,24,0,0); l.addView(i);
-                  setContentView(l);
+
+                  WebView web = new WebView(this);
+                  web.setLayoutParams(new ViewGroup.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT,
+                      ViewGroup.LayoutParams.MATCH_PARENT
+                  ));
+
+                  WebSettings settings = web.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+
+                  setContentView(web);
+                  web.loadUrl("file:///android_asset/index.html");
               }
-              EditText field(LinearLayout l,String h,String v){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(h);e.setText(v);e.setTextColor(-1);e.setHintTextColor(0xFF8FA4B7);l.addView(e);return e;}
           }
           EOF
+
+          cat > app/src/main/assets/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="uk">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Світло Полтава</title>
+          <style>
+          *{box-sizing:border-box}
+          body{margin:0;background:#f4f7fb;color:#17233b;font-family:Arial,sans-serif;padding:18px}
+          .header{text-align:center;padding:22px 0}
+          .header h1{font-size:27px;margin:5px}
+          .header p{color:#687b91;margin:8px}
+          .tabs,.switch{display:flex;gap:10px;margin:15px 0}
+          button{border:0;border-radius:14px;padding:15px;font-size:15px;font-weight:bold;cursor:pointer}
+          .tabs button,.switch button{flex:1;background:#e7eef8;color:#65748a}
+          button.active{background:#2878e9;color:white;box-shadow:0 4px 12px #2878e944}
+          .card{background:white;border-radius:24px;padding:20px;margin:16px 0;box-shadow:0 8px 28px #17233b0c}
+          .legend{display:flex;justify-content:center;gap:18px;margin:20px 0}
+          .dot{display:inline-block;width:15px;height:15px;border-radius:5px;vertical-align:middle;margin-right:5px}
+          .green{background:#72df79}.gray{background:#9ba8b8}
+          .time{background:#16a34a;color:white;border-radius:30px;padding:9px 14px;display:table;margin:18px auto;font-weight:bold}
+          #scale{height:55px;display:flex;border-radius:30px;overflow:hidden;background:#e2e8f0;margin:20px 0}
+          .segment{height:100%}
+          .on{background:linear-gradient(90deg,#a2f69a,#68df6d)}
+          .off{background:#9ba8b8}
+          .hours{display:flex;justify-content:space-between;font-size:12px;color:#64748b}
+          #spiral{display:block;width:100%;max-width:430px;margin:auto}
+          .totals{display:flex;gap:10px;margin-top:20px}
+          .total{flex:1;padding:16px;border-radius:17px;background:#e0f8e5;text-align:center;color:#166534}
+          .total.graytotal{background:#e8edf5;color:#344256}
+          .total b{display:block;font-size:19px;margin-top:8px}
+          .notice{background:#fff5dc;padding:15px;border-radius:14px;color:#8a5b00;line-height:1.5;font-size:14px}
+          .editor input{width:100%;padding:13px;border:1px solid #dbe3ee;border-radius:12px;margin:7px 0;font-size:16px}
+          .save{width:100%;background:#2878e9;color:white;margin-top:12px}
+          .muted{text-align:center;color:#8290a3;font-size:13px}
+          </style>
+          </head>
+          <body>
+          <div class="header">
+            <h1>⚡ СВІТЛО ПОЛТАВА</h1>
+            <p>Полтавська область · Черга 1.1</p>
+          </div>
+
+          <div class="tabs">
+            <button id="today" class="active" onclick="day(0)">Сьогодні</button>
+            <button id="tomorrow" onclick="day(1)">Завтра</button>
+          </div>
+
+          <div class="card">
+            <h2>◷ Добовий графік</h2>
+            <div class="legend">
+              <span><i class="dot green"></i>Є світло</span>
+              <span><i class="dot gray"></i>Немає світла</span>
+            </div>
+
+            <div class="switch">
+              <button id="scaleBtn" class="active" onclick="mode(0)">▥ Шкала</button>
+              <button id="spiralBtn" onclick="mode(1)">◎ Спіраль</button>
+            </div>
+
+            <div class="time" id="clock">Зараз</div>
+            <div id="scale">
+              <div style="margin:auto;color:#64748b;font-size:13px">Графік ще не завантажено</div>
+            </div>
+            <canvas id="spiral" height="340" style="display:none"></canvas>
+            <div class="hours">
+              <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+            </div>
+            <div class="totals">
+              <div class="total">⚡ Є світло<b id="onHours">—</b></div>
+              <div class="total graytotal">◈ Немає світла<b id="offHours">—</b></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Налаштування графіка</h2>
+            <p class="muted">Тимчасове ручне введення інтервалів</p>
+            <div class="editor">
+              <label>Початок вимкнення</label>
+              <input id="start" type="time">
+              <label>Кінець вимкнення</label>
+              <input id="end" type="time">
+              <button class="save" onclick="save()">ЗБЕРЕГТИ</button>
+            </div>
+          </div>
+
+          <div class="notice">
+            ⚠️ Автоматичне отримання офіційного графіка ще не підключено. Поки що дані потрібно вводити вручну. Не вважайте порожній графік підтвердженням наявності світла.
+          </div>
+
+          <p class="muted">СВІТЛО ПОЛТАВА · Версія 2.0</p>
+
+          <script>
+          let selectedDay=0, selectedMode=0;
+          let schedules=[[],[]];
+
+          function day(n){
+            selectedDay=n;
+            document.getElementById('today').classList.toggle('active',n===0);
+            document.getElementById('tomorrow').classList.toggle('active',n===1);
+            draw();
+          }
+
+          function mode(n){
+            selectedMode=n;
+            document.getElementById('scaleBtn').classList.toggle('active',n===0);
+            document.getElementById('spiralBtn').classList.toggle('active',n===1);
+            document.getElementById('scale').style.display=n===0?'flex':'none';
+            document.getElementById('spiral').style.display=n===1?'block':'none';
+            draw();
+          }
+
+          function save(){
+            let a=document.getElementById('start').value;
+            let b=document.getElementById('end').value;
+            if(!a||!b){alert('Введи обидва значення часу');return}
+            let x=a.split(':').map(Number),y=b.split(':').map(Number);
+            let start=x[0]*60+x[1],end=y[0]*60+y[1];
+            if(start===end){alert('Час початку та кінця не може збігатися');return}
+            schedules[selectedDay]=[{start:start,end:end}];
+            draw();
+            alert('Інтервал збережено');
+          }
+
+          function draw(){
+            let arr=schedules[selectedDay];
+            let scale=document.getElementById('scale');
+            scale.innerHTML='';
+            let off=0;
+            arr.forEach(p=>off+=p.end>p.start?p.end-p.start:1440-p.start+p.end);
+            let on=1440-off;
+            document.getElementById('onHours').textContent=arr.length?(on/60).toFixed(1)+' год':'—';
+            document.getElementById('offHours').textContent=arr.length?(off/60).toFixed(1)+' год':'—';
+            if(!arr.length){
+              scale.innerHTML='<div style="margin:auto;color:#64748b;font-size:13px">Немає підтверджених даних</div>';
+              drawSpiral([]);
+              return;
+            }
+            let cursor=0,parts=[];
+            arr.forEach(p=>{
+              if(p.start>cursor)parts.push({length:p.start-cursor,on:true});
+              let len=p.end>p.start?p.end-p.start:1440-p.start+p.end;
+              parts.push({length:len,on:false});
+              cursor=p.end;
+            });
+            if(cursor<1440)parts.push({length:1440-cursor,on:true});
+            parts.forEach(p=>{
+              let el=document.createElement('div');
+              el.className='segment '+(p.on?'on':'off');
+              el.style.width=(p.length/1440*100)+'%';
+              scale.appendChild(el);
+            });
+            drawSpiral(arr);
+          }
+
+          function drawSpiral(arr){
+            let c=document.getElementById('spiral');
+            let ctx=c.getContext('2d');
+            let w=c.width=c.clientWidth*2,h=c.height=680;
+            ctx.clearRect(0,0,w,h);
+            let cx=w/2,cy=h/2,r=210;
+            ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
+            ctx.strokeStyle='#e4eaf2';ctx.lineWidth=45;ctx.stroke();
+            if(!arr.length){
+              ctx.fillStyle='#64748b';ctx.textAlign='center';
+              ctx.font='bold 24px Arial';ctx.fillText('Немає даних',cx,cy);
+              return;
+            }
+            for(let i=0;i<144;i++){
+              let angle=(i/144)*Math.PI*2-Math.PI/2;
+              let m=i*10;
+              let active=arr.some(p=>p.end>p.start?(m>=p.start&&m<p.end):(m>=p.start||m<p.end));
+              ctx.beginPath();
+              ctx.arc(cx,cy,r,angle,angle+Math.PI*2/144+.01);
+              ctx.strokeStyle=active?'#9ba8b8':'#72df79';
+              ctx.lineWidth=43;ctx.stroke();
+            }
+            ctx.fillStyle='#17233b';ctx.textAlign='center';
+            ctx.font='bold 23px Arial';ctx.fillText('Світло',cx,cy);
+            ctx.font='16px Arial';ctx.fillText('Полтава · 1.1',cx,cy+30);
+          }
+
+          function tick(){
+            let d=new Date();
+            document.getElementById('clock').textContent='Зараз '+d.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
+          }
+          tick();setInterval(tick,30000);draw();
+          </script>
+          </body>
+          </html>
+          EOF
+
           cat > app/src/main/java/ua/svitlopoltava/widget/LightWidget.java <<'EOF'
           package ua.svitlopoltava.widget;
+
           import android.appwidget.AppWidgetProvider;
           import android.appwidget.AppWidgetManager;
           import android.content.Context;
-          import android.content.SharedPreferences;
           import android.widget.RemoteViews;
+
           public class LightWidget extends AppWidgetProvider {
-              static RemoteViews buildViews(Context c) {
-                  SharedPreferences p=c.getSharedPreferences("schedule",Context.MODE_PRIVATE);
-                  RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget_light);
-                  v.setTextViewText(R.id.widget_off,p.getString("off","").isEmpty()?"Вимкнення: —":"Вимкнення: "+p.getString("off",""));
-                  v.setTextViewText(R.id.widget_on,p.getString("on","").isEmpty()?"Увімкнення: —":"Увімкнення: "+p.getString("on",""));
-                  v.setTextViewText(R.id.widget_note,p.getString("note","Графік не задано"));
-                  return v;
+              @Override
+              public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+                  for (int id : ids) {
+                      RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_light);
+                      m.updateAppWidget(id, v);
+                  }
               }
-              @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){RemoteViews v=buildViews(c);for(int id:ids)m.updateAppWidget(id,v);}
           }
           EOF
+
           cat > app/src/main/res/layout/widget_light.xml <<'EOF'
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="#101C2A">
-              <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="СВІТЛО ПОЛТАВА" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="18sp"/>
-              <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ЧЕРГА 1.1" android:textColor="#72C7FF" android:textSize="13sp" android:paddingTop="4dp"/>
-              <TextView android:id="@+id/widget_off" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Вимкнення: —" android:textColor="#FFFFFF" android:textSize="17sp" android:paddingTop="14dp"/>
-              <TextView android:id="@+id/widget_on" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Увімкнення: —" android:textColor="#FFFFFF" android:textSize="17sp" android:paddingTop="8dp"/>
-              <TextView android:id="@+id/widget_note" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Графік не задано" android:textColor="#B7C9D8" android:textSize="11sp" android:paddingTop="10dp"/>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:padding="16dp"
+              android:background="#17233B">
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="⚡ СВІТЛО ПОЛТАВА"
+                  android:textColor="#FFFFFF"
+                  android:textSize="18sp"
+                  android:textStyle="bold"/>
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Черга 1.1"
+                  android:textColor="#72C7FF"
+                  android:textSize="14sp"
+                  android:paddingTop="8dp"/>
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Відкрий застосунок для перегляду графіка"
+                  android:textColor="#FFFFFF"
+                  android:textSize="13sp"
+                  android:paddingTop="12dp"/>
           </LinearLayout>
           EOF
+
           cat > app/src/main/res/xml/light_widget_info.xml <<'EOF'
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-              android:minWidth="250dp" android:minHeight="120dp" android:updatePeriodMillis="0"
-              android:initialLayout="@layout/widget_light" android:resizeMode="horizontal|vertical"
+              android:minWidth="250dp"
+              android:minHeight="110dp"
+              android:updatePeriodMillis="0"
+              android:initialLayout="@layout/widget_light"
+              android:resizeMode="horizontal|vertical"
               android:widgetCategory="home_screen"/>
           EOF
+
       - name: Build APK
         run: gradle assembleDebug
+
       - uses: actions/upload-artifact@v4
         with:
-          name: svitlo-poltava-apk
+          name: svitlo-poltava-2
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14

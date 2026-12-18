@@ -115,6 +115,133 @@ jobs:
           </manifest>
           EOF
 
+          cat > app/src/main/java/ua/svitlopoltava/widget/UpdateManager.java <<'EOF'
+          package ua.svitlopoltava.widget;
+
+          import android.app.Activity;
+          import android.app.AlertDialog;
+          import android.app.DownloadManager;
+          import android.content.*;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.provider.Settings;
+          import android.widget.Toast;
+          import org.json.*;
+          import java.io.BufferedReader;
+          import java.io.InputStreamReader;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.util.concurrent.Executors;
+
+          public final class UpdateManager {
+              private static final String API = "https://api.github.com/repos/Sergiys23/svitlo-poltava/releases/latest";
+              private UpdateManager() {}
+
+              public static void check(Activity activity, boolean manual) {
+                  Executors.newSingleThreadExecutor().execute(() -> {
+                      try {
+                          HttpURLConnection connection = (HttpURLConnection) new URL(API).openConnection();
+                          connection.setConnectTimeout(10000);
+                          connection.setReadTimeout(10000);
+                          connection.setRequestProperty("Accept", "application/vnd.github+json");
+                          StringBuilder response = new StringBuilder();
+                          try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+                              String line;
+                              while ((line = reader.readLine()) != null) response.append(line);
+                          } finally { connection.disconnect(); }
+
+                          JSONObject release = new JSONObject(response.toString());
+                          String latest = release.optString("tag_name", "").replaceFirst("^[vV]", "");
+                          String current = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
+                          if (compareVersions(latest, current) <= 0) {
+                              if (manual) activity.runOnUiThread(() -> Toast.makeText(activity, "У вас найновіша версія", Toast.LENGTH_SHORT).show());
+                              return;
+                          }
+
+                          String apkUrl = null;
+                          JSONArray assets = release.getJSONArray("assets");
+                          for (int i = 0; i < assets.length(); i++) {
+                              JSONObject asset = assets.getJSONObject(i);
+                              if ("app-debug.apk".equals(asset.optString("name"))) apkUrl = asset.optString("browser_download_url");
+                          }
+                          if (apkUrl == null) throw new Exception("APK не знайдено в релізі GitHub");
+                          String downloadUrl = apkUrl;
+                          activity.runOnUiThread(() -> new AlertDialog.Builder(activity)
+                              .setTitle("Доступне оновлення " + latest)
+                              .setMessage("Завантажити та встановити нову версію? Налаштування, черга та віджет залишаться.")
+                              .setNegativeButton("Пізніше", null)
+                              .setPositiveButton("ОНОВИТИ", (dialog, which) -> download(activity, downloadUrl, latest))
+                              .show());
+                      } catch (Exception error) {
+                          if (manual) activity.runOnUiThread(() -> Toast.makeText(activity, "Перевірка не вдалася: " + error.getMessage(), Toast.LENGTH_LONG).show());
+                      }
+                  });
+              }
+
+              private static int compareVersions(String a, String b) {
+                  try {
+                      String[] x = a.split("\\.");
+                      String[] y = b.split("\\.");
+                      for (int i = 0; i < Math.max(x.length, y.length); i++) {
+                          int left = i < x.length ? Integer.parseInt(x[i].replaceAll("[^0-9].*$", "")) : 0;
+                          int right = i < y.length ? Integer.parseInt(y[i].replaceAll("[^0-9].*$", "")) : 0;
+                          if (left != right) return Integer.compare(left, right);
+                      }
+                  } catch (Exception ignored) {}
+                  return 0;
+              }
+
+              private static void download(Activity activity, String url, String version) {
+                  try {
+                      DownloadManager manager = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
+                      DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url))
+                          .setTitle("Світло Полтава " + version)
+                          .setDescription("Завантаження оновлення")
+                          .setMimeType("application/vnd.android.package-archive")
+                          .setDestinationInExternalFilesDir(activity, "Download", "svitlo-poltava-update.apk")
+                          .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                      long id = manager.enqueue(request);
+                      Toast.makeText(activity, "Завантаження оновлення розпочато", Toast.LENGTH_SHORT).show();
+
+                      BroadcastReceiver receiver = new BroadcastReceiver() {
+                          @Override public void onReceive(Context context, Intent intent) {
+                              if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return;
+                              try {
+                                  DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
+                                  try (android.database.Cursor cursor = manager.query(query)) {
+                                      if (cursor == null || !cursor.moveToFirst() ||
+                                          cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) != DownloadManager.STATUS_SUCCESSFUL)
+                                          throw new Exception("Не вдалося завантажити APK");
+                                  }
+                                  if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+                                      activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                          Uri.parse("package:" + activity.getPackageName())));
+                                      Toast.makeText(activity, "Дозволь встановлення для програми та відкрий завантажене оновлення ще раз", Toast.LENGTH_LONG).show();
+                                      return;
+                                  }
+                                  Uri apk = manager.getUriForDownloadedFile(id);
+                                  if (apk == null) throw new Exception("Файл оновлення не знайдено");
+                                  Intent install = new Intent(Intent.ACTION_VIEW);
+                                  install.setDataAndType(apk, "application/vnd.android.package-archive");
+                                  install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                                  activity.startActivity(install);
+                              } catch (Exception error) {
+                                  Toast.makeText(activity, "Помилка встановлення: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                              } finally {
+                                  try { activity.unregisterReceiver(this); } catch (Exception ignored) {}
+                              }
+                          }
+                      };
+                      IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+                      if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                      else activity.registerReceiver(receiver, filter);
+                  } catch (Exception error) {
+                      Toast.makeText(activity, "Не вдалося почати оновлення: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                  }
+              }
+          }
+          EOF
+
           cat > app/src/main/java/ua/svitlopoltava/widget/MainActivity.java <<'EOF'
           package ua.svitlopoltava.widget;
 

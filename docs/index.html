@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><meta name="description" content="Графік електропостачання Полтави за чергами">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon.svg">
+<title>Світло Полтава</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0d1421;color:#f6f7fb}*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);max-width:680px;margin-inline:auto}.brand{text-align:center;padding:30px 0 18px}.brand h1{font-size:28px;margin:0}.brand p{color:#ffb267;letter-spacing:3px;font-size:10px;font-weight:800}.card{background:linear-gradient(145deg,#202c40,#141d2c);border:1px solid #35435a;border-radius:22px;padding:20px;margin:14px 0;box-shadow:0 12px 30px #0003}label{display:block;color:#ffb267;font-size:12px;font-weight:800;margin-bottom:8px}select,button{width:100%;border:1px solid #536078;border-radius:14px;padding:15px;background:#1b2638;color:white;font-size:17px}button{background:linear-gradient(100deg,#ffb34d,#ef743d);border:0;color:#25180e;font-weight:900;margin-top:12px}.state{text-align:center;padding:24px 8px}.status{font-size:25px;font-weight:900}.event{color:#36ddc8;font-size:12px;font-weight:800;margin-top:12px}.time{font-size:38px;font-weight:950;font-variant-numeric:tabular-nums;margin:5px}.timer{font-size:25px;color:#ffb267;font-weight:850;font-variant-numeric:tabular-nums}.muted{color:#aab5c7;font-size:13px}.row{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid #ffffff18}.row:last-child{border:0}.notice{color:#e6c58d;line-height:1.5}.install{font-size:13px;line-height:1.5}
+</style></head>
+<body>
+<header class="brand"><h1>⚡ СВІТЛО ПОЛТАВА</h1><p>POLTAVA / POWER CONTROL</p></header>
+<section class="card"><label for="queue">МОЯ ЧЕРГА</label><select id="queue"></select></section>
+<section class="card state"><div id="status" class="status">ЗАВАНТАЖЕННЯ…</div><div id="event" class="event"></div><div id="time" class="time">—</div><div id="timer" class="timer"></div></section>
+<section class="card"><h3>ГОДИНИ ВІДКЛЮЧЕНЬ</h3><div id="intervals" class="muted">Очікуємо графік</div></section>
+<section class="card"><div id="fresh" class="muted">Перевіряємо джерело…</div><button id="refresh">ОНОВИТИ ГРАФІК</button></section>
+<section class="card install"><b>Додати на головний екран iPhone</b><p>Відкрий цю сторінку в Safari → натисни «Поділитися» → «На початковий екран» → «Додати».</p><p class="notice">Вебверсія оновлює графік при відкритті та вручну. Справжній віджет iOS доступний у нативній версії.</p></section>
+<script>
+const DATA='https://raw.githubusercontent.com/Sergiys23/svitlo-poltava/main/app/src/main/assets/schedule.json';
+const $=id=>document.getElementById(id);let doc=null,queue=localStorage.getItem('svitlo.queue')||'1.1',nextAt=null,tick=null;
+for(let g=1;g<=6;g++)for(let s=1;s<=2;s++){const q=g+'.'+s,o=document.createElement('option');o.value=q;o.textContent='Черга '+q;$('queue').append(o)}
+$('queue').value=queue;$('queue').onchange=()=>{queue=$('queue').value;localStorage.setItem('svitlo.queue',queue);render()};
+const kyivNow=()=>new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Kyiv'}));
+const dateKey=d=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);return p.find(x=>x.type==='year').value+'-'+p.find(x=>x.type==='month').value+'-'+p.find(x=>x.type==='day').value};
+function render(){if(!doc)return;const now=kyivNow(),q=doc.queues?.[queue];$('intervals').innerHTML='';if(!q?.confirmed||doc.date!==dateKey(new Date())){$('status').textContent='СТАН НЕ ПІДТВЕРДЖЕНО';$('event').textContent='';$('time').textContent='—';$('timer').textContent='';$('intervals').textContent='Немає підтверджених інтервалів для цієї черги.';return}
+const minute=now.getHours()*60+now.getMinutes(),out=q.outages||[],off=out.some(x=>minute>=x.start&&minute<x.end),bounds=out.flatMap(x=>[x.start,x.end]).filter(x=>x>minute).sort((a,b)=>a-b);
+for(const x of out){const row=document.createElement('div');row.className='row';const a=document.createElement('span'),b=document.createElement('b');a.textContent='ВІДКЛЮЧЕННЯ';b.textContent=fmt(x.start)+' – '+fmt(x.end);row.append(a,b);$('intervals').append(row)}
+if(!bounds.length){$('status').textContent=off?'🔴 НЕМАЄ СВІТЛА':'🟢 Є СВІТЛО';$('event').textContent='Подальша подія не опублікована';$('time').textContent='—';$('timer').textContent='';return}
+const d=new Date();d.setHours(0,0,0,0);nextAt=d.getTime()+bounds[0]*60000;$('status').textContent=off?'🔴 НЕМАЄ СВІТЛА':'🟢 Є СВІТЛО';$('event').textContent=off?'ВКЛЮЧЕННЯ':'ВІДКЛЮЧЕННЯ';$('time').textContent=fmt(bounds[0]);updateTimer()}
+function fmt(m){return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+function updateTimer(){if(!nextAt)return;let s=Math.max(0,Math.floor((nextAt-Date.now())/1000));$('timer').textContent=[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(x=>String(x).padStart(2,'0')).join(':');if(s===0){nextAt=null;render()}}
+async function refresh(){ $('fresh').textContent='Оновлюємо…';try{const r=await fetch(DATA+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();const age=Date.now()-Date.parse(d.fetchedAt);if(!d.schemaVersion||age< -300000||age>10800000)throw Error('Дані застарілі або некоректні');doc=d;localStorage.setItem('svitlo.schedule',JSON.stringify(d));$('fresh').textContent='Джерело: '+d.sourceType+' · '+new Date(d.fetchedAt).toLocaleString('uk-UA');render()}catch(e){const cached=localStorage.getItem('svitlo.schedule');if(cached){doc=JSON.parse(cached);$('fresh').textContent='Немає свіжих даних. Показано кеш. '+e.message;render()}else $('fresh').textContent='Не вдалося отримати графік: '+e.message}}
+$('refresh').onclick=refresh;setInterval(updateTimer,1000);setInterval(refresh,15*60*1000);refresh();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js');
+</script></body></html>

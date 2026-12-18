@@ -86,7 +86,7 @@ jobs:
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET"/>
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
               <application
@@ -112,7 +112,7 @@ jobs:
           EOF
 
           cat > app/src/main/java/ua/svitlopoltava/widget/MainActivity.java <<'EOF'
-package ua.svitlopoltava.widget;
+          package ua.svitlopoltava.widget;
 
           import android.app.Activity;
           import android.os.Bundle;
@@ -508,7 +508,7 @@ package ua.svitlopoltava.widget;
           EOF
 
           cat > app/src/main/java/ua/svitlopoltava/widget/LightWidget.java <<'EOF'
-package ua.svitlopoltava.widget;
+          package ua.svitlopoltava.widget;
 
           import android.app.PendingIntent;
           import android.appwidget.AppWidgetProvider;
@@ -572,7 +572,7 @@ package ua.svitlopoltava.widget;
           EOF
 
           cat > app/src/main/java/ua/svitlopoltava/widget/ScheduleWorker.java <<'EOF'
-package ua.svitlopoltava.widget;
+          package ua.svitlopoltava.widget;
 
           import android.appwidget.AppWidgetManager;
           import android.content.ComponentName;
@@ -823,7 +823,7 @@ package ua.svitlopoltava.widget;
           EOF
 
           cat > app/src/main/res/layout/widget_light.xml <<'EOF'
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:id="@+id/widget_root"
               android:layout_width="match_parent"
               android:layout_height="wrap_content"
@@ -899,7 +899,7 @@ package ua.svitlopoltava.widget;
           EOF
 
           cat > app/src/main/res/xml/light_widget_info.xml <<'EOF'
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
               android:minWidth="250dp"
               android:minHeight="184dp"
               android:updatePeriodMillis="0"
@@ -910,7 +910,7 @@ package ua.svitlopoltava.widget;
 
 
           cat > app/src/main/res/drawable/ic_launcher.xml <<'EOF'
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp"
               android:height="108dp"
               android:viewportWidth="108"
@@ -929,7 +929,7 @@ package ua.svitlopoltava.widget;
           EOF
 
           cat > app/src/main/assets/cat-mascot.svg <<'EOF'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340">
             <defs>
               <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#201b3b"/><stop offset=".48" stop-color="#8c3855"/><stop offset="1" stop-color="#ffad55"/></linearGradient>
               <linearGradient id="fur" x2=".8" y2="1"><stop stop-color="#fff8ef"/><stop offset=".58" stop-color="#e7e5eb"/><stop offset="1" stop-color="#aab1c3"/></linearGradient>

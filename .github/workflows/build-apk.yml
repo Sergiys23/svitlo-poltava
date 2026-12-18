@@ -483,7 +483,7 @@ jobs:
             Дані надходять автоматично з публічного графіка. Оголошення Полтаваобленерго перевіряється окремо. За відсутності свіжих даних графік не вважається підтвердженим.
           </div>
 
-          <p class="muted">СВІТЛО ПОЛТАВА · Версія 4.2</p>
+          <p class="muted">СВІТЛО ПОЛТАВА · Версія 5.1</p>
 
           <script>
           let selectedDay=0, selectedMode=0, selectedQueue='1.1';
@@ -519,10 +519,10 @@ jobs:
             const stamp=data.fetchedAt?new Date(data.fetchedAt).toLocaleString('uk-UA'):'час невідомий';
             document.getElementById('feedStatus').textContent=(stale?'ОСТАННІ ДОСТУПНІ ДАНІ · ':'Графік оновлено: ')+stamp;
             document.getElementById('feedSource').textContent='Черга '+selectedQueue+' · '+(data.sourceType||'публічний графік')+' · Telegram ПОЕ: '+(data.officialNoticeSeen?'оголошення знайдено':'без підтвердження');
-            document.getElementById('tomorrow').textContent=parsed.tomorrow.length?'Завтра':'Завтра · ще немає графіка';
+            document.getElementById('tomorrow').textContent=parsed.tomorrow.length?'Завтра':'Завтра · графік не оприлюднено';
             document.getElementById('notice').textContent=stale
               ? 'Показано останній збережений графік. Він може бути застарілим. Перевір офіційні повідомлення перед тим, як планувати важливі справи.'
-              : 'Години взято з публічного агрегатора; Telegram Полтаваобленерго використовується як додаткова перевірка регіонального оголошення. Аварійні відключення можуть відрізнятися від ГПВ.';
+              : (parsed.tomorrow.length ? 'Графік на завтра отримано з джерела. Звіряй зміни з офіційними повідомленнями Полтаваобленерго.' : 'Графік на завтра ще не оприлюднено Полтаваобленерго. Це не помилка застосунку: нові дані з’являться автоматично після публікації. Дані на сьогодні показані окремо.');
             draw();
           }
           async function loadSchedule(){
@@ -570,7 +570,7 @@ jobs:
             return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
           }
           function getTransition(arr, now){
-            if(!arr.length) return {label:'Графік ще не оприлюднено',seconds:0,target:-1};
+            if(!arr.length) return {label:selectedDay===1?'Графік на завтра ще не оприлюднено':'Графік ще не оприлюднено',seconds:0,target:-1};
             if(selectedDay===1){
               const first=arr.slice().sort((a,b)=>a.start-b.start)[0];
               const midnight=new Date(now);
@@ -608,7 +608,7 @@ jobs:
             const root=document.getElementById('outageList');
             root.innerHTML='';
             if(!arr.length){
-              root.innerHTML='<p class="muted">Немає підтверджених інтервалів відключення на цей день.</p>';
+              root.innerHTML='<p class="muted">'+(selectedDay===1?'Полтаваобленерго ще не опублікувало графік на завтра. Перевірка оновлюється автоматично.':'Немає підтверджених інтервалів відключення на цей день.')+'</p>';
               return;
             }
             const now=new Date(),minute=now.getHours()*60+now.getMinutes();
@@ -638,7 +638,8 @@ jobs:
             document.getElementById('onHours').textContent=arr.length?(on/60).toFixed(1)+' год':'—';
             document.getElementById('offHours').textContent=arr.length?(off/60).toFixed(1)+' год':'—';
             if(!arr.length){
-              scale.innerHTML='<div style="margin:auto;color:#64748b;font-size:13px">Немає підтверджених даних</div>';
+              const emptyMessage=selectedDay===1?'ГРАФІК НА ЗАВТРА ЩЕ НЕ ОПРИЛЮДНЕНО ОФІЦІЙНО':'Немає підтверджених даних на сьогодні';
+              scale.innerHTML='<div style="margin:auto;padding:12px;text-align:center;color:#ffbd7a;font-size:13px;font-weight:700">'+emptyMessage+'</div>';
               drawSpiral([]);
               renderOutageList([]);
               updateCountdown();

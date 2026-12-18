@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "region": "Полтава",
+  "queue": "1.1",
+  "date": "2026-12-18",
+  "source": "https://alerts.energy/poltavska-oblast/poltavaoblenergo/1.1",
+  "sourceType": "third-party-mirror",
+  "fetchedAt": "2026-12-17T19:21:00Z",
+  "confirmed": true,
+  "outages": [
+    {
+      "start": 0,
+      "end": 90
+    },
+    {
+      "start": 360,
+      "end": 600
+    },
+    {
+      "start": 720,
+      "end": 960
+    },
+    {
+      "start": 1080,
+      "end": 1290
+    }
+  ]
+}

@@ -42,7 +42,7 @@ enum ScheduleService {
         }
         let document = try JSONDecoder().decode(ScheduleDocument.self, from: data)
         guard document.schemaVersion >= 2,
-              let fetched = ISO8601DateFormatter().date(from: document.fetchedAt),
+              let fetched = parseTimestamp(document.fetchedAt),
               Date().timeIntervalSince(fetched) >= -300,
               Date().timeIntervalSince(fetched) <= 3 * 60 * 60 else {
             throw URLError(.cannotParseResponse)
@@ -50,7 +50,21 @@ enum ScheduleService {
         return document
     }
 
+    static func parseTimestamp(_ value: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: value) { return date }
+        let standard = ISO8601DateFormatter()
+        standard.formatOptions = [.withInternetDateTime]
+        return standard.date(from: value)
+    }
+
     static func state(for queue: String, in document: ScheduleDocument, now: Date = .now) -> ScheduleState {
+        guard let fetched = parseTimestamp(document.fetchedAt),
+              now.timeIntervalSince(fetched) >= -300,
+              now.timeIntervalSince(fetched) <= 3 * 60 * 60 else {
+            return .unavailable("Графік застарів або час його оновлення некоректний")
+        }
         guard document.date == Self.day.string(from: now),
               let item = document.queues[queue], item.confirmed else {
             return .unavailable("Немає підтвердженого графіка для цієї черги")

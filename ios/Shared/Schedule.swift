@@ -55,7 +55,8 @@ enum ScheduleService {
               let item = document.queues[queue], item.confirmed else {
             return .unavailable("Немає підтвердженого графіка для цієї черги")
         }
-        let calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Kyiv")!
         let midnight = calendar.startOfDay(for: now)
         let minute = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
         let intervals = item.outages.sorted { $0.start < $1.start }

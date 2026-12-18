@@ -90,6 +90,7 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
               <application
                   android:allowBackup="true"
@@ -128,6 +129,9 @@ jobs:
               private static final String PREFS = "svitlo_settings";
               private static final String QUEUE_KEY = "selected_queue";
               public class QueueBridge {
+                  @JavascriptInterface public void checkUpdates() {
+                      runOnUiThread(() -> UpdateManager.check(MainActivity.this, true));
+                  }
                   @JavascriptInterface public String getQueue() {
                       return getSharedPreferences(PREFS, MODE_PRIVATE).getString(QUEUE_KEY, "1.1");
                   }
@@ -140,6 +144,7 @@ jobs:
               @Override public void onCreate(Bundle b) {
                   super.onCreate(b);
                   LightWidget.enqueueRefresh(this);
+                  UpdateManager.check(this, false);
                   WebView web = new WebView(this);
                   web.setLayoutParams(new ViewGroup.LayoutParams(
                       ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -320,7 +325,12 @@ jobs:
           </div>
 
           <div class="card">
-            <h2>Автоматичне оновлення</h2>
+            <h2>Оновлення програми</h2>
+            <p class="muted">Перевірка нової версії при запуску</p>
+            <button class="save" onclick="try{AndroidBridge.checkUpdates()}catch(e){}">ПЕРЕВІРИТИ ОНОВЛЕННЯ</button>
+          </div>
+          <div class="card">
+            <h2>Автоматичне оновлення графіка</h2>
             <p class="muted" id="feedStatus">Завантажуємо підтверджений графік…</p>
             <p class="muted" id="feedSource">Черга 1.1 · Полтава</p>
             <button class="save" onclick="loadSchedule()">ОНОВИТИ ЗАРАЗ</button>
@@ -1091,3 +1101,11 @@ jobs:
           name: svitlo-poltava-4-2
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+
+      - name: Publish update release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v4.2
+          name: Svitlo Poltava 4.2
+          files: app/build/outputs/apk/debug/app-debug.apk

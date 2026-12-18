@@ -306,6 +306,28 @@ package ua.svitlopoltava.widget;
           let selectedDay=0, selectedMode=0;
           let schedules=[[],[]];
           const FEED='https://raw.githubusercontent.com/Sergiys23/svitlo-poltava/main/app/src/main/assets/schedule.json';
+          function validateFeed(data){
+            const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+            if(!data || !data.confirmed || data.queue!=='1.1' || data.date!==today) throw new Error('Немає підтвердженого графіка на сьогодні');
+            const fetched=data.fetchedAt?new Date(data.fetchedAt).getTime():0;
+            if(!fetched || Date.now()-fetched>60*60*1000) throw new Error('Дані старші за 60 хвилин');
+            const clean=(items)=>Array.isArray(items)?items.filter(p=>Number.isInteger(p.start)&&Number.isInteger(p.end)&&p.start>=0&&p.start<1440&&p.end>=0&&p.end<=1440&&p.start!==p.end).sort((a,b)=>a.start-b.start):[];
+            if(!Array.isArray(data.outages)) throw new Error('Некоректний список інтервалів');
+            return {today:clean(data.outages),tomorrow:clean(data.tomorrowOutages)};
+          }
+          function showSchedule(data, stale){
+            const parsed=validateFeed(data);
+            schedules[0]=parsed.today;
+            schedules[1]=parsed.tomorrow;
+            const stamp=data.fetchedAt?new Date(data.fetchedAt).toLocaleString('uk-UA'):'час невідомий';
+            document.getElementById('feedStatus').textContent=(stale?'ОСТАННІ ДОСТУПНІ ДАНІ · ':'Графік оновлено: ')+stamp;
+            document.getElementById('feedSource').textContent='Джерело годин: '+(data.sourceType||'публічний графік')+' · Telegram ПОЕ: '+(data.officialNoticeSeen?'оголошення знайдено':'без підтвердження');
+            document.getElementById('tomorrow').textContent=parsed.tomorrow.length?'Завтра':'Завтра · ще немає графіка';
+            document.getElementById('notice').textContent=stale
+              ? 'Показано останній збережений графік. Він може бути застарілим. Перевір офіційні повідомлення перед тим, як планувати важливі справи.'
+              : 'Години взято з публічного агрегатора; Telegram Полтаваобленерго використовується як додаткова перевірка регіонального оголошення. Аварійні відключення можуть відрізнятися від ГПВ.';
+            draw();
+          }
           async function loadSchedule(){
             const status=document.getElementById('feedStatus');
             status.textContent='Оновлюємо графік…';
@@ -313,19 +335,20 @@ package ua.svitlopoltava.widget;
               const response=await fetch(FEED+'?t='+Date.now(),{cache:'no-store'});
               if(!response.ok)throw new Error('HTTP '+response.status);
               const data=await response.json();
-              const kyivDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-              if(!data.confirmed||data.queue!=='1.1'||data.date!==kyivDate)throw new Error('Немає актуального підтвердженого графіка');
-              schedules[0]=Array.isArray(data.outages)?data.outages:[];
-              schedules[1]=Array.isArray(data.tomorrowOutages)?data.tomorrowOutages:[];
-              const stamp=data.fetchedAt?new Date(data.fetchedAt).toLocaleString('uk-UA'):'час невідомий';
-              status.textContent='Графік оновлено: '+stamp;
-              document.getElementById('feedSource').textContent='Джерело: '+(data.sourceType||'публічний графік')+(data.officialNoticeSeen?' · оголошення ПОЕ знайдено':' · перевірка Telegram не підтверджена');
-              document.getElementById('notice').textContent='Графік для черги 1.1 отримано автоматично. Telegram Полтаваобленерго використовується як додаткова перевірка регіонального оголошення. Аварійні відключення можуть не відображатися в погодинному графіку.';
-              draw();
+              showSchedule(data,false);
+              localStorage.setItem('svitlo_schedule_cache',JSON.stringify(data));
             }catch(e){
+              const cached=localStorage.getItem('svitlo_schedule_cache');
+              if(cached){
+                try{
+                  showSchedule(JSON.parse(cached),true);
+                  return;
+                }catch(ignore){}
+              }
               status.textContent='Немає актуальних даних: '+e.message;
-              document.getElementById('notice').textContent='Не вважай порожній або застарілий графік підтвердженням наявності світла. Перевір офіційний канал Полтаваобленерго.';
-              schedules=[[],[]];draw();
+              document.getElementById('notice').textContent='Немає свіжого підтвердженого графіка. Порожня шкала не означає, що світло є. Перевір офіційний канал Полтаваобленерго.';
+              schedules=[[],[]];
+              draw();
             }
           }
 
@@ -350,15 +373,25 @@ package ua.svitlopoltava.widget;
             return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
           }
           function getTransition(arr, now){
+            if(!arr.length) return {label:'Графік ще не оприлюднено',seconds:0,target:-1};
+            if(selectedDay===1){
+              const first=arr.slice().sort((a,b)=>a.start-b.start)[0];
+              const midnight=new Date(now);
+              midnight.setDate(midnight.getDate()+1);
+              midnight.setHours(0,0,0,0);
+              const seconds=Math.max(0,Math.floor((midnight.getTime()-now.getTime())/1000)+first.start*60);
+              return {label:'До першого вимкнення завтра',seconds,target:first.start};
+            }
             const minute=now.getHours()*60+now.getMinutes();
             const second=now.getSeconds();
-            const active=arr.find(p=>p.end>p.start?(minute>=p.start&&minute<p.end):(minute>=p.start||minute<p.end));
-            let target=-1, label='';
+            const sorted=arr.slice().sort((a,b)=>a.start-b.start);
+            const active=sorted.find(p=>p.end>p.start?(minute>=p.start&&minute<p.end):(minute>=p.start||minute<p.end));
+            let target=-1,label='';
             if(active){
               target=active.end;
               label='До увімкнення світла';
             }else{
-              const next=arr.filter(p=>p.start>minute).sort((a,b)=>a.start-b.start)[0];
+              const next=sorted.find(p=>p.start>minute);
               if(next){target=next.start;label='До вимкнення світла';}
             }
             if(target<0)return {label:'За графіком перемикань більше немає',seconds:0,target:-1};
@@ -384,12 +417,12 @@ package ua.svitlopoltava.widget;
             const now=new Date(),minute=now.getHours()*60+now.getMinutes();
             arr.slice().sort((a,b)=>a.start-b.start).forEach((p)=>{
               const end=p.end===1440?1440:p.end;
-              const isCurrent=p.end>p.start?(minute>=p.start&&minute<p.end):(minute>=p.start||minute<p.end);
-              const isPast=!isCurrent && (p.end>p.start?p.end<=minute:(p.start<minute&&minute<p.end));
+              const isCurrent=selectedDay===0&&(p.end>p.start?(minute>=p.start&&minute<p.end):(minute>=p.start||minute<p.end));
+              const isPast=selectedDay===0&&!isCurrent&&(p.end>p.start?p.end<=minute:(p.start<minute&&minute<p.end));
               const row=document.createElement('div');
               row.className='outage-row '+(isCurrent?'current':isPast?'past':'upcoming');
               const left=document.createElement('div');
-              left.innerHTML='<div class="outage-time">🔴 '+fmtTime(p.start)+' – '+fmtTime(p.end)+'</div><div class="outage-state">'+(isCurrent?'Відключення триває':isPast?'За графіком минуло':'Заплановане відключення')+'</div>';
+              left.innerHTML='<div class="outage-time">🔴 '+fmtTime(p.start)+' – '+(p.end===1440?'24:00':fmtTime(p.end))+'</div><div class="outage-state">'+(isCurrent?'Відключення триває':isPast?'За графіком минуло':'Заплановане відключення')+'</div>';
               row.appendChild(left);
               const right=document.createElement('strong');
               right.textContent=((p.end>p.start?p.end-p.start:1440-p.start+p.end)/60).toFixed(1)+' год';
@@ -456,7 +489,9 @@ package ua.svitlopoltava.widget;
               ctx.lineWidth=43;ctx.stroke();
             }
             ctx.fillStyle='#f4f5fb';ctx.textAlign='center';
-            ctx.font='bold 23px Arial';ctx.fillText('Світло',cx,cy);
+            ctx.font='bold 23px Arial';const nowMinute=new Date().getHours()*60+new Date().getMinutes();
+            const isOff=selectedDay===0&&arr.some(p=>p.end>p.start?(nowMinute>=p.start&&nowMinute<p.end):(nowMinute>=p.start||nowMinute<p.end));
+            ctx.fillText(selectedDay===1?'Завтра':(isOff?'Немає світла':'Є світло'),cx,cy);
             ctx.font='16px Arial';ctx.fillText('Полтава · 1.1',cx,cy+30);
           }
 

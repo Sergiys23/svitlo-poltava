@@ -533,146 +533,246 @@ package ua.svitlopoltava.widget;
           EOF
 
           cat > app/src/main/java/ua/svitlopoltava/widget/ScheduleWorker.java <<'EOF'
-          package ua.svitlopoltava.widget;
+package ua.svitlopoltava.widget;
 
           import android.appwidget.AppWidgetManager;
           import android.content.ComponentName;
           import android.content.Context;
+          import android.content.SharedPreferences;
           import android.os.SystemClock;
           import android.widget.RemoteViews;
           import androidx.annotation.NonNull;
+          import androidx.work.Constraints;
+          import androidx.work.ExistingWorkPolicy;
+          import androidx.work.NetworkType;
+          import androidx.work.OneTimeWorkRequest;
+          import androidx.work.WorkManager;
           import androidx.work.Worker;
           import androidx.work.WorkerParameters;
-          import androidx.work.OneTimeWorkRequest;
-          import androidx.work.ExistingWorkPolicy;
-          import androidx.work.Constraints;
-          import androidx.work.NetworkType;
-          import androidx.work.WorkManager;
           import org.json.JSONArray;
           import org.json.JSONObject;
-          import java.net.HttpURLConnection;
-          import java.net.URL;
           import java.io.BufferedReader;
           import java.io.InputStreamReader;
-          import java.time.LocalDate;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
           import java.time.ZoneId;
           import java.time.ZonedDateTime;
+          import java.util.ArrayList;
+          import java.util.Collections;
+          import java.util.Locale;
           import java.util.concurrent.TimeUnit;
 
           public class ScheduleWorker extends Worker {
               private static final String FEED =
                   "https://raw.githubusercontent.com/Sergiys23/svitlo-poltava/main/app/src/main/assets/schedule.json";
               private static final ZoneId ZONE = ZoneId.of("Europe/Kyiv");
+              private static final String PREFS = "svitlo_schedule_cache";
+              private static final String CACHE_KEY = "payload";
 
               public ScheduleWorker(@NonNull Context context, @NonNull WorkerParameters params) {
                   super(context, params);
               }
 
               @NonNull @Override public Result doWork() {
-                  HttpURLConnection conn = null;
+                  Context context = getApplicationContext();
+                  JSONObject data = null;
+                  boolean stale = false;
+                  HttpURLConnection connection = null;
                   try {
-                      conn = (HttpURLConnection) new URL(FEED).openConnection();
-                      conn.setConnectTimeout(12000);
-                      conn.setReadTimeout(12000);
-                      conn.setRequestProperty("Cache-Control", "no-cache");
-                      if (conn.getResponseCode() != 200) return Result.retry();
-                      BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                      URL url = new URL(FEED + "?v=" + System.currentTimeMillis());
+                      connection = (HttpURLConnection) url.openConnection();
+                      connection.setConnectTimeout(15000);
+                      connection.setReadTimeout(15000);
+                      connection.setUseCaches(false);
+                      connection.setRequestProperty("Cache-Control", "no-cache, no-store");
+                      connection.setRequestProperty("Accept", "application/json");
+                      int response = connection.getResponseCode();
+                      if (response != HttpURLConnection.HTTP_OK) {
+                          throw new IllegalStateException("HTTP " + response);
+                      }
+                      BufferedReader reader = new BufferedReader(
+                          new InputStreamReader(connection.getInputStream(), "UTF-8"));
                       StringBuilder body = new StringBuilder();
                       String line;
                       while ((line = reader.readLine()) != null) body.append(line);
                       reader.close();
 
-                      JSONObject data = new JSONObject(body.toString());
+                      data = new JSONObject(body.toString());
                       ZonedDateTime now = ZonedDateTime.now(ZONE);
                       if (!data.optBoolean("confirmed", false) ||
                           !"1.1".equals(data.optString("queue")) ||
-                          !now.toLocalDate().toString().equals(data.optString("date"))) return Result.retry();
+                          !now.toLocalDate().toString().equals(data.optString("date"))) {
+                          throw new IllegalStateException("Графік не підтверджено на сьогодні");
+                      }
+                      JSONArray intervals = data.optJSONArray("outages");
+                      if (intervals == null || intervals.length() > 24) {
+                          throw new IllegalStateException("Некоректний список відключень");
+                      }
+                      for (int i = 0; i < intervals.length(); i++) {
+                          JSONObject p = intervals.getJSONObject(i);
+                          int start = p.optInt("start", -1);
+                          int end = p.optInt("end", -1);
+                          if (start < 0 || start >= 1440 || end < 0 || end > 1440 || start == end) {
+                              throw new IllegalStateException("Некоректний час інтервалу");
+                          }
+                      }
+                      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                          .edit().putString(CACHE_KEY, data.toString()).apply();
+                  } catch (Exception error) {
+                      SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                      String cached = prefs.getString(CACHE_KEY, null);
+                      if (cached != null) {
+                          try {
+                              JSONObject previous = new JSONObject(cached);
+                              String today = ZonedDateTime.now(ZONE).toLocalDate().toString();
+                              if ("1.1".equals(previous.optString("queue")) &&
+                                  today.equals(previous.optString("date")) &&
+                                  previous.optBoolean("confirmed", false)) {
+                                  data = previous;
+                                  stale = true;
+                              }
+                          } catch (Exception ignored) { }
+                      }
+                      if (data == null) {
+                          updateFailureWidget(context, "НЕМАЄ ПІДТВЕРДЖЕНИХ ДАНИХ",
+                              "Перевір інтернет або джерело графіка", "Автоматична повторна спроба");
+                          return Result.retry();
+                      }
+                  } finally {
+                      if (connection != null) connection.disconnect();
+                  }
 
-                      JSONArray outages = data.getJSONArray("outages");
-                      int minute = now.getHour() * 60 + now.getMinute();
-                      int second = now.getSecond();
-                      boolean isOff = false;
-                      int next = -1;
-                      int nextOutageStart = -1;
-                      int nextOutageEnd = -1;
-                      int shortest = Integer.MAX_VALUE;
+                  try {
+                      updateWidget(context, data, stale);
+                      return Result.success();
+                  } catch (Exception error) {
+                      updateFailureWidget(context, "ПОМИЛКА ДАНИХ",
+                          "Не вдалося обробити графік", "Автоматична повторна спроба");
+                      return Result.retry();
+                  }
+              }
 
-                      for (int i = 0; i < outages.length(); i++) {
-                          JSONObject p = outages.getJSONObject(i);
-                          int start = p.getInt("start");
-                          int end = p.getInt("end");
-                          boolean active = end > start ? (minute >= start && minute < end) : (minute >= start || minute < end);
-                          if (active) {
-                              isOff = true;
-                              next = end;
-                              nextOutageStart = start;
-                              nextOutageEnd = end;
+              private void updateFailureWidget(Context context, String title, String detail, String footer) {
+                  AppWidgetManager manager = AppWidgetManager.getInstance(context);
+                  int[] ids = manager.getAppWidgetIds(new ComponentName(context, LightWidget.class));
+                  for (int id : ids) {
+                      RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
+                      views.setTextViewText(R.id.widget_status, title);
+                      views.setTextViewText(R.id.widget_next, detail);
+                      views.setTextViewText(R.id.widget_outage, "Черга 1.1 · Полтава");
+                      views.setTextViewText(R.id.widget_updated, footer);
+                      views.setViewVisibility(R.id.widget_timer, android.view.View.GONE);
+                      manager.updateAppWidget(id, views);
+                  }
+              }
+
+              private static String time(int value) {
+                  if (value == 1440) return "24:00";
+                  value = Math.max(0, Math.min(1439, value));
+                  return String.format(Locale.ROOT, "%02d:%02d", value / 60, value % 60);
+              }
+
+              private void updateWidget(Context context, JSONObject data, boolean stale) throws Exception {
+                  ZonedDateTime now = ZonedDateTime.now(ZONE);
+                  JSONArray raw = data.getJSONArray("outages");
+                  ArrayList<int[]> intervals = new ArrayList<>();
+                  for (int i = 0; i < raw.length(); i++) {
+                      JSONObject item = raw.getJSONObject(i);
+                      intervals.add(new int[]{item.getInt("start"), item.getInt("end")});
+                  }
+                  Collections.sort(intervals, (a, b) -> Integer.compare(a[0], b[0]));
+
+                  int minute = now.getHour() * 60 + now.getMinute();
+                  int second = now.getSecond();
+                  boolean off = false;
+                  int transitionMinute = -1;
+                  int nextOutageStart = -1;
+                  int nextOutageEnd = -1;
+                  int activeIndex = -1;
+
+                  for (int i = 0; i < intervals.size(); i++) {
+                      int[] p = intervals.get(i);
+                      boolean active = p[1] > p[0]
+                          ? minute >= p[0] && minute < p[1]
+                          : minute >= p[0] || minute < p[1];
+                      if (active) {
+                          off = true;
+                          transitionMinute = p[1];
+                          activeIndex = i;
+                          break;
+                      }
+                  }
+
+                  if (off) {
+                      for (int i = activeIndex + 1; i < intervals.size(); i++) {
+                          int[] p = intervals.get(i);
+                          if (p[0] > minute) {
+                              nextOutageStart = p[0];
+                              nextOutageEnd = p[1];
                               break;
                           }
-                          int delta = start - minute;
-                          if (delta > 0 && delta < shortest) {
-                              shortest = delta;
-                              next = start;
-                              nextOutageStart = start;
-                              nextOutageEnd = end;
+                      }
+                  } else {
+                      for (int[] p : intervals) {
+                          if (p[0] > minute) {
+                              transitionMinute = p[0];
+                              nextOutageStart = p[0];
+                              nextOutageEnd = p[1];
+                              break;
                           }
                       }
+                  }
 
-                      String status = isOff ? "🔴 НЕМАЄ СВІТЛА" : "🟢 Є СВІТЛО ЗА ГРАФІКОМ";
-                      String nextText;
-                      long remainingSeconds = 0;
-                      if (next < 0) {
-                          nextText = "За графіком перемикань більше немає";
+                  String status = stale
+                      ? (off ? "СТАРИЙ ГРАФІК · ВІДКЛЮЧЕННЯ" : "СТАРИЙ ГРАФІК · Є СВІТЛО ЗА ПЛАНОМ")
+                      : (off ? "🔴 НЕМАЄ СВІТЛА" : "🟢 Є СВІТЛО ЗА ГРАФІКОМ");
+                  String nextText;
+                  long remainingSeconds = 0;
+                  if (transitionMinute < 0) {
+                      nextText = "Сьогодні більше немає перемикань за графіком";
+                  } else {
+                      nextText = (off ? "Увімкнення о " : "Вимкнення о ") + time(transitionMinute);
+                      remainingSeconds = (long)(transitionMinute - minute) * 60L - second;
+                      if (remainingSeconds <= 0) remainingSeconds += 86400L;
+                  }
+
+                  String outageText = nextOutageStart < 0
+                      ? "Наступного відключення сьогодні немає"
+                      : "Наступне відключення: " + time(nextOutageStart) + "–" + time(nextOutageEnd);
+                  String updated = (stale ? "ОСТАННЄ ОНОВЛЕННЯ · " : "ОНОВЛЕНО · ") +
+                      now.toLocalTime().withSecond(0).withNano(0).toString();
+
+                  AppWidgetManager manager = AppWidgetManager.getInstance(context);
+                  int[] ids = manager.getAppWidgetIds(new ComponentName(context, LightWidget.class));
+                  for (int id : ids) {
+                      RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
+                      views.setTextViewText(R.id.widget_status, status);
+                      views.setTextViewText(R.id.widget_next, nextText);
+                      views.setTextViewText(R.id.widget_outage, outageText);
+                      views.setTextViewText(R.id.widget_updated, updated);
+                      if (transitionMinute >= 0 && remainingSeconds > 0) {
+                          long base = SystemClock.elapsedRealtime() + remainingSeconds * 1000L;
+                          views.setChronometer(R.id.widget_timer, base, "⏳ %s", true);
+                          views.setViewVisibility(R.id.widget_timer, android.view.View.VISIBLE);
                       } else {
-                          nextText = (isOff ? "Увімкнення о " : "Вимкнення о ") +
-                              String.format(java.util.Locale.ROOT, "%02d:%02d", (next / 60) % 24, next % 60);
-                          remainingSeconds = (long)(next - minute) * 60L - second;
-                          if (remainingSeconds <= 0) remainingSeconds += 86400L;
+                          views.setViewVisibility(R.id.widget_timer, android.view.View.GONE);
                       }
+                      manager.updateAppWidget(id, views);
+                  }
 
-                      String nextOutage = nextOutageStart < 0 ? "Наступного відключення немає" :
-                          "Відключення: " + String.format(java.util.Locale.ROOT, "%02d:%02d–%02d:%02d",
-                              (nextOutageStart / 60) % 24, nextOutageStart % 60,
-                              (nextOutageEnd / 60) % 24, nextOutageEnd % 60);
-                      String updated = "Дані: " + now.toLocalTime().withSecond(0).withNano(0).toString();
-
-                      Context context = getApplicationContext();
-                      if (next >= 0 && remainingSeconds > 0) {
-                          Constraints constraints = new Constraints.Builder()
-                              .setRequiredNetworkType(NetworkType.CONNECTED).build();
-                          OneTimeWorkRequest transitionUpdate = new OneTimeWorkRequest.Builder(ScheduleWorker.class)
-                              .setInitialDelay(remainingSeconds, TimeUnit.SECONDS)
-                              .setConstraints(constraints).build();
-                          WorkManager.getInstance(context).enqueueUniqueWork(
-                              "svitlo_next_transition", ExistingWorkPolicy.REPLACE, transitionUpdate);
-                      } else {
-                          WorkManager.getInstance(context).cancelUniqueWork("svitlo_next_transition");
-                      }
-                      AppWidgetManager manager = AppWidgetManager.getInstance(context);
-                      int[] ids = manager.getAppWidgetIds(new ComponentName(context, LightWidget.class));
-                      for (int id : ids) {
-                          RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_light);
-                          views.setTextViewText(R.id.widget_status, status);
-                          views.setTextViewText(R.id.widget_next, nextText);
-                          views.setTextViewText(R.id.widget_outage, nextOutage);
-                          views.setTextViewText(R.id.widget_updated, updated);
-                          if (next >= 0) {
-                              long base = SystemClock.elapsedRealtime() + remainingSeconds * 1000L;
-                              views.setChronometer(R.id.widget_timer, base, "⏳ %s", true);
-                              views.setViewVisibility(R.id.widget_timer, android.view.View.VISIBLE);
-                          } else {
-                              views.setViewVisibility(R.id.widget_timer, android.view.View.GONE);
-                          }
-                          manager.updateAppWidget(id, views);
-                      }
-                      return Result.success();
-                  } catch (Exception e) {
-                      return Result.retry();
-                  } finally {
-                      if (conn != null) conn.disconnect();
+                  if (!stale && transitionMinute >= 0 && remainingSeconds > 0) {
+                      Constraints constraints = new Constraints.Builder()
+                          .setRequiredNetworkType(NetworkType.CONNECTED).build();
+                      OneTimeWorkRequest transition = new OneTimeWorkRequest.Builder(ScheduleWorker.class)
+                          .setInitialDelay(remainingSeconds, TimeUnit.SECONDS)
+                          .setConstraints(constraints).build();
+                      String workName = "svitlo_transition_" + data.optString("date") + "_" + transitionMinute;
+                      WorkManager.getInstance(context).enqueueUniqueWork(
+                          workName, ExistingWorkPolicy.KEEP, transition);
                   }
               }
           }
+          EOF
           EOF
 
           cat > app/src/main/res/layout/widget_light.xml <<'EOF'

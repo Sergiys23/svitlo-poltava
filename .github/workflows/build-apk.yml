@@ -1,5 +1,5 @@
 
-name: Build Svitlo Poltava 3.4
+name: Build Svitlo Poltava 4.0
 
 on:
   pull_request:
@@ -78,8 +78,8 @@ jobs:
                   applicationId 'ua.svitlopoltava.widget'
                   minSdk 26
                   targetSdk 28
-                  versionCode 6
-                  versionName '3.4'
+                  versionCode 7
+                  versionName '4.0'
               }
           }
           dependencies {
@@ -106,6 +106,7 @@ jobs:
                   <receiver android:name=".LightWidget" android:label="Світло Полтава" android:exported="true">
                       <intent-filter>
                           <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                          <action android:name="ua.svitlopoltava.widget.CYCLE_QUEUE"/>
                       </intent-filter>
                       <meta-data android:name="android.appwidget.provider" android:resource="@xml/light_widget_info"/>
                   </receiver>
@@ -118,22 +119,34 @@ jobs:
 
           import android.app.Activity;
           import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import android.webkit.WebSettings;
           import android.view.ViewGroup;
 
           public class MainActivity extends Activity {
-              @Override
-              public void onCreate(Bundle b) {
+              private static final String PREFS = "svitlo_settings";
+              private static final String QUEUE_KEY = "selected_queue";
+              public class QueueBridge {
+                  @JavascriptInterface public String getQueue() {
+                      return getSharedPreferences(PREFS, MODE_PRIVATE).getString(QUEUE_KEY, "1.1");
+                  }
+                  @JavascriptInterface public void setQueue(String queue) {
+                      if (!queue.matches("[1-6]\\.[12]")) return;
+                      getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(QUEUE_KEY, queue).apply();
+                      LightWidget.enqueueRefresh(MainActivity.this);
+                  }
+              }
+              @Override public void onCreate(Bundle b) {
                   super.onCreate(b);
                   LightWidget.enqueueRefresh(this);
                   WebView web = new WebView(this);
                   web.setLayoutParams(new ViewGroup.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT,
-                      ViewGroup.LayoutParams.MATCH_PARENT));
+                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                   WebSettings settings = web.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
+                  web.addJavascriptInterface(new QueueBridge(), "AndroidBridge");
                   web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
                   setContentView(web);
                   web.loadUrl("file:///android_asset/index.html");
@@ -242,6 +255,13 @@ jobs:
           .save{width:100%;margin-top:12px}
           #spiral{filter:drop-shadow(0 0 10px #24d7b144)}
           .card .section-sub{letter-spacing:.3px}
+          .queue-picker{display:flex;align-items:center;justify-content:space-between;gap:14px;
+            margin:8px 0 16px;padding:13px 16px;border:1px solid #46516a;border-radius:14px;
+            background:linear-gradient(135deg,#20283a,#151c2b)}
+          .queue-picker label{font-size:11px;font-weight:900;letter-spacing:1.6px;color:#ffb267}
+          .queue-picker select{min-width:105px;padding:10px 14px;border-radius:10px;border:1px solid #ffad55;
+            background:#171e2d;color:#fff;font-size:16px;font-weight:800}
+          #spiral{width:100%;height:auto;max-height:560px;overflow:visible}
                     </style>
           </head>
           <body>
@@ -251,6 +271,14 @@ jobs:
             <p>Полтавська область · Черга 1.1</p>
           </div>
 
+          <div class="queue-picker">
+            <label for="queueSelect">МОЯ ЧЕРГА</label>
+            <select id="queueSelect" onchange="changeQueue(this.value)">
+              <option>1.1</option><option>1.2</option><option>2.1</option><option>2.2</option>
+              <option>3.1</option><option>3.2</option><option>4.1</option><option>4.2</option>
+              <option>5.1</option><option>5.2</option><option>6.1</option><option>6.2</option>
+            </select>
+          </div>
           <div class="tabs">
             <button id="today" class="active" onclick="day(0)">Сьогодні</button>
             <button id="tomorrow" onclick="day(1)">Завтра</button>
@@ -305,17 +333,28 @@ jobs:
           <p class="muted">СВІТЛО ПОЛТАВА · Версія 3.1</p>
 
           <script>
-          let selectedDay=0, selectedMode=0;
-          let schedules=[[],[]];
+          let selectedDay=0, selectedMode=0, selectedQueue='1.1';
+          let schedules=[[],[]], queueFeeds={};
           const FEED='https://raw.githubusercontent.com/Sergiys23/svitlo-poltava/main/app/src/main/assets/schedule.json';
+          try{selectedQueue=AndroidBridge.getQueue()||localStorage.getItem('svitlo_selected_queue')||'1.1';}catch(e){selectedQueue=localStorage.getItem('svitlo_selected_queue')||'1.1';}
+          if(!/^[1-6]\\.[12]$/.test(selectedQueue))selectedQueue='1.1';
+          document.getElementById('queueSelect').value=selectedQueue;
+          function changeQueue(queue){
+            if(!/^[1-6]\\.[12]$/.test(queue))return;
+            selectedQueue=queue;localStorage.setItem('svitlo_selected_queue',queue);
+            try{AndroidBridge.setQueue(queue);}catch(e){}
+            schedules=[[],[]];loadSchedule();
+          }
           function validateFeed(data){
             const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-            if(!data || !data.confirmed || data.queue!=='1.1' || data.date!==today) throw new Error('Немає підтвердженого графіка на сьогодні');
+            if(!data || !data.confirmed || data.date!==today) throw new Error('Немає підтвердженого графіка на сьогодні');
             const fetched=data.fetchedAt?new Date(data.fetchedAt).getTime():0;
             if(!fetched) throw new Error('Невідомий час оновлення');
             const clean=(items)=>Array.isArray(items)?items.filter(p=>Number.isInteger(p.start)&&Number.isInteger(p.end)&&p.start>=0&&p.start<1440&&p.end>=0&&p.end<=1440&&p.start!==p.end).sort((a,b)=>a.start-b.start):[];
-            if(!Array.isArray(data.outages)) throw new Error('Некоректний список інтервалів');
-            return {today:clean(data.outages),tomorrow:clean(data.tomorrowOutages)};
+            const q=data.queues&&data.queues[selectedQueue];
+            if(q){if(!q.confirmed||!Array.isArray(q.outages))throw new Error('Для черги '+selectedQueue+' немає підтвердженого графіка');return {today:clean(q.outages),tomorrow:clean(q.tomorrowOutages)};}
+            if(data.queue===selectedQueue&&Array.isArray(data.outages))return {today:clean(data.outages),tomorrow:clean(data.tomorrowOutages)};
+            throw new Error('Джерело ще не опублікувало чергу '+selectedQueue);
           }
           function showSchedule(data, stale){
             const parsed=validateFeed(data);
@@ -325,7 +364,7 @@ jobs:
             schedules[1]=parsed.tomorrow;
             const stamp=data.fetchedAt?new Date(data.fetchedAt).toLocaleString('uk-UA'):'час невідомий';
             document.getElementById('feedStatus').textContent=(stale?'ОСТАННІ ДОСТУПНІ ДАНІ · ':'Графік оновлено: ')+stamp;
-            document.getElementById('feedSource').textContent='Джерело годин: '+(data.sourceType||'публічний графік')+' · Telegram ПОЕ: '+(data.officialNoticeSeen?'оголошення знайдено':'без підтвердження');
+            document.getElementById('feedSource').textContent='Черга '+selectedQueue+' · '+(data.sourceType||'публічний графік')+' · Telegram ПОЕ: '+(data.officialNoticeSeen?'оголошення знайдено':'без підтвердження');
             document.getElementById('tomorrow').textContent=parsed.tomorrow.length?'Завтра':'Завтра · ще немає графіка';
             document.getElementById('notice').textContent=stale
               ? 'Показано останній збережений графік. Він може бути застарілим. Перевір офіційні повідомлення перед тим, як планувати важливі справи.'
@@ -473,9 +512,9 @@ jobs:
           function drawSpiral(arr){
             let c=document.getElementById('spiral');
             let ctx=c.getContext('2d');
-            let w=c.width=c.clientWidth*2,h=c.height=680;
+            let w=c.width=Math.max(320,c.clientWidth*2),h=c.height=Math.max(560,w);
             ctx.clearRect(0,0,w,h);
-            let cx=w/2,cy=h/2,r=210;
+            let cx=w/2,cy=h/2,r=Math.min(w,h)*0.315;
             ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
             ctx.strokeStyle='#29354a';ctx.lineWidth=45;ctx.stroke();
             if(!arr.length){
@@ -492,11 +531,24 @@ jobs:
               ctx.strokeStyle=active?'#78869d':'#24d7b1';
               ctx.lineWidth=43;ctx.stroke();
             }
+            // Hour ticks and labels: midnight at top, then clockwise around the 24-hour ring.
+            for(let hour=0;hour<24;hour++){
+              const a=hour/24*Math.PI*2-Math.PI/2;
+              const major=hour%6===0, inner=r+27, outer=r+(major?48:36);
+              ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*inner,cy+Math.sin(a)*inner);
+              ctx.lineTo(cx+Math.cos(a)*outer,cy+Math.sin(a)*outer);
+              ctx.strokeStyle=major?'#ffb267':'#718099';ctx.lineWidth=major?3:1.5;ctx.stroke();
+              if(major){
+                const labelR=r+69;
+                ctx.fillStyle='#f4f5fb';ctx.font='bold 19px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+                ctx.fillText(String(hour).padStart(2,'0')+':00',cx+Math.cos(a)*labelR,cy+Math.sin(a)*labelR);
+              }
+            }
             ctx.fillStyle='#f4f5fb';ctx.textAlign='center';
             ctx.font='bold 23px Arial';const nowMinute=new Date().getHours()*60+new Date().getMinutes();
             const isOff=selectedDay===0&&arr.some(p=>p.end>p.start?(nowMinute>=p.start&&nowMinute<p.end):(nowMinute>=p.start||nowMinute<p.end));
             ctx.fillText(selectedDay===1?'Завтра':(isOff?'Немає світла':'Є світло'),cx,cy);
-            ctx.font='16px Arial';ctx.fillText('Полтава · 1.1',cx,cy+30);
+            ctx.font='16px Arial';ctx.fillText('Полтава · '+selectedQueue,cx,cy+30);
           }
 
           function tick(){
@@ -842,12 +894,23 @@ jobs:
               <TextView
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="SVITLO POLTAVA  /  QUEUE 1.1"
+                  android:text="SVITLO POLTAVA  /  POWER CONTROL"
                   android:textColor="#F7F4EF"
                   android:textSize="13sp"
                   android:letterSpacing="0.06"
                   android:gravity="center"
                   android:textStyle="bold"/>
+              <TextView
+                  android:id="@+id/widget_queue"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="ЧЕРГА 1.1 · НАТИСНИ, ЩОБ ЗМІНИТИ"
+                  android:textColor="#FFB267"
+                  android:textSize="12sp"
+                  android:gravity="center"
+                  android:textStyle="bold"
+                  android:paddingTop="5dp"
+                  android:paddingBottom="3dp"/>
               <TextView
                   android:id="@+id/widget_status"
                   android:layout_width="match_parent"

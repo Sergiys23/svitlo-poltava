@@ -82,21 +82,25 @@ def extract_latest_corrections(text):
     if marker not in text:
         raise RuntimeError("No live schedule corrections section found")
     section = text.split(marker, 1)[1].split("Часті запитання", 1)[0]
+    # The page lists newest changes first. Capture each queue's first complete
+    # 'Стало' list, stopping before the next queue heading or update timestamp.
+    headings = list(re.finditer(r"Черга\\s*([1-6][.,][12])", section, re.I))
     overrides = {}
-    # The update feed is newest-first; keep only the first correction per queue.
-    pattern = re.compile(
-        r"Черга\\s*([1-6][.,][12])(?:(?!Черга\\s*[1-6][.,][12]).){0,1200}?"
-        r"Стало\\s*((?:[01]\\d|2[0-3]):[0-5]\\d\\s*[-–—]\\s*"
-        r"(?:[01]\\d|2[0-3]):[0-5]\\d(?:\\s*,\\s*(?:[01]\\d|2[0-3]):[0-5]\\d"
-        r"\\s*[-–—]\\s*(?:[01]\\d|2[0-3]):[0-5]\\d)*)",
-        re.I
-    )
-    for match in pattern.finditer(section):
-        queue = match.group(1).replace(",", ".")
-        if queue not in overrides:
-            intervals = parse_intervals(match.group(2))
-            if intervals:
-                overrides[queue] = intervals
+    for index, heading in enumerate(headings):
+        queue = heading.group(1).replace(",", ".")
+        if queue in overrides:
+            continue
+        stop = headings[index + 1].start() if index + 1 < len(headings) else len(section)
+        block = section[heading.end():stop]
+        changed = re.search(
+            r"Стало\\s+(.+?)(?=\\s+\\d+\\.\\s+\\d{2}:\\d{2}|$)",
+            block, re.I
+        )
+        if not changed:
+            continue
+        intervals = parse_intervals(changed.group(1))
+        if intervals:
+            overrides[queue] = intervals
     return overrides
 
 def main():

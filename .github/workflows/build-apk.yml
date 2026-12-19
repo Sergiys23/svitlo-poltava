@@ -1223,6 +1223,7 @@ jobs:
           EOF
 
       - name: Prepare persistent release signing key
+        id: signing
         if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -1231,12 +1232,14 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing secret ANDROID_KEYSTORE_BASE64"; exit 1; }
-          test -n "$KEYSTORE_PASSWORD" || { echo "Missing secret ANDROID_KEYSTORE_PASSWORD"; exit 1; }
-          test -n "$KEY_ALIAS" || { echo "Missing secret ANDROID_KEY_ALIAS"; exit 1; }
-          test -n "$KEY_PASSWORD" || { echo "Missing secret ANDROID_KEY_PASSWORD"; exit 1; }
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets are not configured; a debug test APK will be built."
+            exit 0
+          fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/svitlo-release.jks"
           test -s "$RUNNER_TEMP/svitlo-release.jks"
+          echo "available=true" >> "$GITHUB_OUTPUT"
 
       - name: Build debug APK for pull request validation
         if: github.event_name == 'pull_request'
@@ -1250,6 +1253,10 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleRelease
+
+      - name: Build debug APK when signing is not configured
+        if: github.event_name != 'pull_request' && steps.signing.outputs.available != 'true'
+        run: gradle assembleDebug
 
       - name: Verify release APK signature
         if: github.event_name != 'pull_request'
@@ -1266,11 +1273,18 @@ jobs:
           retention-days: 7
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.signing.outputs.available == 'true'
         with:
           name: svitlo-poltava-5-1-release
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && steps.signing.outputs.available != 'true'
+        with:
+          name: svitlo-poltava-5-1-debug-test-only
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
 
       - name: Publish signed update release
         if: github.event_name != 'pull_request'

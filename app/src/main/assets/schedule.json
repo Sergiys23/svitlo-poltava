@@ -6,7 +6,7 @@
   "sourceType": "public-queue-schedule-mirror",
   "officialSource": "https://t.me/s/poltavaOE",
   "officialNoticeSeen": true,
-  "fetchedAt": "2026-12-19T09:04:00.842440+02:00",
+  "fetchedAt": "2026-12-19T09:12:24.470381+02:00",
   "confirmed": true,
   "queues": {
     "1.1": {
@@ -181,54 +181,6 @@
       "outages": [
         {
           "start": 0,
-          "end": 150
-        },
-        {
-          "start": 150,
-          "end": 360
-        },
-        {
-          "start": 360,
-          "end": 450
-        },
-        {
-          "start": 360,
-          "end": 600
-        },
-        {
-          "start": 420,
-          "end": 450
-        },
-        {
-          "start": 450,
-          "end": 600
-        },
-        {
-          "start": 570,
-          "end": 810
-        },
-        {
-          "start": 750,
-          "end": 810
-        },
-        {
-          "start": 780,
-          "end": 1200
-        },
-        {
-          "start": 990,
-          "end": 1200
-        },
-        {
-          "start": 990,
-          "end": 1410
-        },
-        {
-          "start": 1110,
-          "end": 1290
-        },
-        {
-          "start": 1200,
           "end": 1410
         }
       ]

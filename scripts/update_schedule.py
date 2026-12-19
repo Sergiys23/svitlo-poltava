@@ -77,14 +77,12 @@ def extract_all_queues(text, today):
     return found
 
 def extract_latest_corrections(text):
-    """Apply the newest published 'Стало' correction for each queue from Alerts Energy."""
+    """Apply the newest 'Стало' correction per queue from Alerts Energy."""
     marker = "Оновлення графіків на сьогодні"
     if marker not in text:
         raise RuntimeError("No live schedule corrections section found")
     section = text.split(marker, 1)[1].split("Часті запитання", 1)[0]
-    # The page lists newest changes first. Capture each queue's first complete
-    # 'Стало' list, stopping before the next queue heading or update timestamp.
-    headings = list(re.finditer(r"Черга\\s*([1-6][.,][12])", section, re.I))
+    headings = list(re.finditer(r"Черга\s*([1-6][.,][12])", section, re.I))
     overrides = {}
     for index, heading in enumerate(headings):
         queue = heading.group(1).replace(",", ".")
@@ -92,15 +90,11 @@ def extract_latest_corrections(text):
             continue
         stop = headings[index + 1].start() if index + 1 < len(headings) else len(section)
         block = section[heading.end():stop]
-        changed = re.search(
-            r"Стало\\s+(.+?)(?=\\s+\\d+\\.\\s+\\d{2}:\\d{2}|$)",
-            block, re.I
-        )
-        if not changed:
-            continue
-        intervals = parse_intervals(changed.group(1))
-        if intervals:
-            overrides[queue] = intervals
+        changed = re.search(r"Стало\s+(.+?)(?=\s+\d+\.\s+\d{2}:\d{2}|$)", block, re.I)
+        if changed:
+            intervals = parse_intervals(changed.group(1))
+            if intervals:
+                overrides[queue] = intervals
     return overrides
 
 def main():

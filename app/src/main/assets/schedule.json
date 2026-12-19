@@ -6,7 +6,7 @@
   "sourceType": "public-queue-schedule-mirror",
   "officialSource": "https://t.me/s/poltavaOE",
   "officialNoticeSeen": true,
-  "fetchedAt": "2026-12-19T01:54:58.341499+02:00",
+  "fetchedAt": "2026-12-19T06:01:55.421529+02:00",
   "confirmed": true,
   "queues": {
     "1.1": {
@@ -30,7 +30,7 @@
       "confirmed": true,
       "outages": [
         {
-          "start": 450,
+          "start": 480,
           "end": 660
         },
         {
@@ -81,10 +81,6 @@
       "confirmed": true,
       "outages": [
         {
-          "start": 360,
-          "end": 390
-        },
-        {
           "start": 540,
           "end": 750
         },
@@ -97,10 +93,6 @@
     "3.2": {
       "confirmed": true,
       "outages": [
-        {
-          "start": 360,
-          "end": 420
-        },
         {
           "start": 570,
           "end": 780
@@ -115,10 +107,6 @@
       "confirmed": true,
       "outages": [
         {
-          "start": 360,
-          "end": 450
-        },
-        {
           "start": 600,
           "end": 810
         },
@@ -131,10 +119,6 @@
     "4.2": {
       "confirmed": true,
       "outages": [
-        {
-          "start": 360,
-          "end": 480
-        },
         {
           "start": 630,
           "end": 840
@@ -149,7 +133,7 @@
       "confirmed": true,
       "outages": [
         {
-          "start": 360,
+          "start": 480,
           "end": 510
         },
         {
@@ -166,7 +150,7 @@
       "confirmed": true,
       "outages": [
         {
-          "start": 360,
+          "start": 480,
           "end": 540
         },
         {
@@ -183,7 +167,7 @@
       "confirmed": true,
       "outages": [
         {
-          "start": 360,
+          "start": 480,
           "end": 570
         },
         {
@@ -216,7 +200,7 @@
           "end": 780
         },
         {
-          "start": 390,
+          "start": 420,
           "end": 600
         },
         {

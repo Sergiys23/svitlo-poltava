@@ -513,7 +513,7 @@ jobs:
           function showSchedule(data, stale){
             const parsed=validateFeed(data);
             const fetched=data.fetchedAt?new Date(data.fetchedAt).getTime():0;
-            if(!stale && Date.now()-fetched>60*60*1000) throw new Error('Дані старші за 60 хвилин');
+            if(!stale && Date.now()-fetched>60*60*1000) stale=true;
             schedules[0]=parsed.today;
             schedules[1]=parsed.tomorrow;
             const stamp=data.fetchedAt?new Date(data.fetchedAt).toLocaleString('uk-UA'):'час невідомий';

@@ -52,7 +52,15 @@ def parse_intervals(text):
         if start != end and (start, end) not in seen:
             seen.add((start, end))
             result.append({"start": start, "end": end})
-    return sorted(result, key=lambda p: p["start"])
+    # Collapse duplicated/overlapping spans produced by flattened source markup.
+    result.sort(key=lambda p: (p["start"], p["end"]))
+    merged = []
+    for item in result:
+        if merged and item["start"] <= merged[-1]["end"]:
+            merged[-1]["end"] = max(merged[-1]["end"], item["end"])
+        else:
+            merged.append(dict(item))
+    return merged
 
 def date_is_present(text, day):
     return any(v in text for v in (day.strftime("%d.%m.%Y"), day.strftime("%d.%m.%y")))

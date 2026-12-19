@@ -1,5 +1,5 @@
 
-name: Build Svitlo Poltava 5.1
+name: Build Svitlo Poltava 5.2
 
 on:
   pull_request:
@@ -178,7 +178,6 @@ jobs:
                               JSONObject asset = assets.getJSONObject(i);
                               String assetName = asset.optString("name");
                               if ("app-release.apk".equals(assetName)) apkUrl = asset.optString("browser_download_url");
-                              else if (apkUrl == null && "app-debug.apk".equals(assetName)) apkUrl = asset.optString("browser_download_url");
                           }
                           if (apkUrl == null) throw new Exception("APK не знайдено в релізі GitHub");
                           String downloadUrl = apkUrl;
@@ -483,7 +482,7 @@ jobs:
             Дані надходять автоматично з публічного графіка. Оголошення Полтаваобленерго перевіряється окремо. За відсутності свіжих даних графік не вважається підтвердженим.
           </div>
 
-          <p class="muted">СВІТЛО ПОЛТАВА · Версія 5.1</p>
+          <p class="muted">СВІТЛО ПОЛТАВА · Версія 5.2</p>
 
           <script>
           let selectedDay=0, selectedMode=0, selectedQueue='1.1';
@@ -1237,8 +1236,25 @@ jobs:
             echo "Signing secrets are not configured; a debug test APK will be built."
             exit 0
           fi
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/svitlo-release.jks"
-          test -s "$RUNNER_TEMP/svitlo-release.jks"
+          KEYSTORE_B64="$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]')"
+          if ! printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/svitlo-release.jks" 2>/dev/null; then
+            rm -f "$RUNNER_TEMP/svitlo-release.jks"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not valid Base64. A debug test APK will be built; no signed release will be published."
+            exit 0
+          fi
+          if [ ! -s "$RUNNER_TEMP/svitlo-release.jks" ] || ! keytool -list -keystore "$RUNNER_TEMP/svitlo-release.jks" -storepass "$KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+            rm -f "$RUNNER_TEMP/svitlo-release.jks"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Decoded keystore is empty, invalid, or its store password is incorrect. A debug test APK will be built; no signed release will be published."
+            exit 0
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/svitlo-release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
+            rm -f "$RUNNER_TEMP/svitlo-release.jks"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The configured key alias was not found or the keystore cannot be opened. A debug test APK will be built; no signed release will be published."
+            exit 0
+          fi
           echo "available=true" >> "$GITHUB_OUTPUT"
 
       - name: Build debug APK for pull request validation

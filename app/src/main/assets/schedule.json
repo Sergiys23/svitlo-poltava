@@ -6,7 +6,7 @@
   "sourceType": "public-queue-schedule-mirror",
   "officialSource": "https://t.me/s/poltavaOE",
   "officialNoticeSeen": true,
-  "fetchedAt": "2026-12-19T09:12:24.470381+02:00",
+  "fetchedAt": "2026-12-19T12:02:54.968927+02:00",
   "confirmed": true,
   "queues": {
     "1.1": {
@@ -18,7 +18,7 @@
         },
         {
           "start": 780,
-          "end": 840
+          "end": 930
         },
         {
           "start": 1140,
@@ -35,10 +35,10 @@
         },
         {
           "start": 810,
-          "end": 870
+          "end": 960
         },
         {
-          "start": 1200,
+          "start": 1170,
           "end": 1350
         }
       ]
@@ -51,8 +51,12 @@
           "end": 540
         },
         {
+          "start": 660,
+          "end": 690
+        },
+        {
           "start": 840,
-          "end": 900
+          "end": 990
         },
         {
           "start": 1200,
@@ -68,8 +72,12 @@
           "end": 570
         },
         {
+          "start": 660,
+          "end": 720
+        },
+        {
           "start": 870,
-          "end": 930
+          "end": 1020
         },
         {
           "start": 1230,
@@ -85,8 +93,12 @@
           "end": 600
         },
         {
+          "start": 660,
+          "end": 720
+        },
+        {
           "start": 900,
-          "end": 960
+          "end": 1050
         }
       ]
     },
@@ -95,11 +107,11 @@
       "outages": [
         {
           "start": 570,
-          "end": 630
+          "end": 720
         },
         {
           "start": 930,
-          "end": 990
+          "end": 1080
         }
       ]
     },
@@ -108,11 +120,11 @@
       "outages": [
         {
           "start": 600,
-          "end": 660
+          "end": 750
         },
         {
           "start": 960,
-          "end": 1020
+          "end": 1110
         }
       ]
     },
@@ -120,12 +132,12 @@
       "confirmed": true,
       "outages": [
         {
-          "start": 630,
-          "end": 690
+          "start": 660,
+          "end": 780
         },
         {
           "start": 990,
-          "end": 1050
+          "end": 1140
         }
       ]
     },
@@ -134,11 +146,11 @@
       "outages": [
         {
           "start": 660,
-          "end": 720
+          "end": 810
         },
         {
           "start": 1020,
-          "end": 1080
+          "end": 1170
         }
       ]
     },
@@ -147,14 +159,10 @@
       "outages": [
         {
           "start": 690,
-          "end": 750
+          "end": 840
         },
         {
           "start": 1050,
-          "end": 1110
-        },
-        {
-          "start": 1200,
           "end": 1230
         }
       ]
@@ -164,14 +172,10 @@
       "outages": [
         {
           "start": 720,
-          "end": 780
+          "end": 870
         },
         {
           "start": 1080,
-          "end": 1140
-        },
-        {
-          "start": 1200,
           "end": 1260
         }
       ]
@@ -194,7 +198,7 @@
     },
     {
       "start": 780,
-      "end": 840
+      "end": 930
     },
     {
       "start": 1140,

@@ -76,10 +76,42 @@ def extract_all_queues(text, today):
         raise RuntimeError("No queue sections with valid intervals found")
     return found
 
+def extract_latest_corrections(text):
+    """Apply the newest published 'Стало' correction for each queue from Alerts Energy."""
+    marker = "Оновлення графіків на сьогодні"
+    if marker not in text:
+        raise RuntimeError("No live schedule corrections section found")
+    section = text.split(marker, 1)[1].split("Часті запитання", 1)[0]
+    overrides = {}
+    # The update feed is newest-first; keep only the first correction per queue.
+    pattern = re.compile(
+        r"Черга\\s*([1-6][.,][12])(?:(?!Черга\\s*[1-6][.,][12]).){0,1200}?"
+        r"Стало\\s*((?:[01]\\d|2[0-3]):[0-5]\\d\\s*[-–—]\\s*"
+        r"(?:[01]\\d|2[0-3]):[0-5]\\d(?:\\s*,\\s*(?:[01]\\d|2[0-3]):[0-5]\\d"
+        r"\\s*[-–—]\\s*(?:[01]\\d|2[0-3]):[0-5]\\d)*)",
+        re.I
+    )
+    for match in pattern.finditer(section):
+        queue = match.group(1).replace(",", ".")
+        if queue not in overrides:
+            intervals = parse_intervals(match.group(2))
+            if intervals:
+                overrides[queue] = intervals
+    return overrides
+
 def main():
     now = dt.datetime.now(TZ)
     today = now.date()
     queues = extract_all_queues(fetch_text(ENERGY_URL), today)
+    try:
+        corrections_text = fetch_text("https://alerts.energy/poltavska-oblast/poltavaoblenergo")
+        corrections = extract_latest_corrections(corrections_text)
+        for queue, intervals in corrections.items():
+            if queue in queues:
+                queues[queue] = intervals
+        print(f"Applied live corrections for {len(corrections)} queues from Alerts Energy")
+    except Exception as exc:
+        print(f"Live correction feed unavailable; keeping base schedules: {exc}")
     official_notice_seen = False
     try:
         official_text = fetch_text(OFFICIAL_TELEGRAM_URL)
